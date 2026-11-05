@@ -38,7 +38,9 @@ function vtws_file_retrieve($id, $user) {
 
     // If User don't have access to the module (OR) View is not allowed
     $types = vtws_listtypes(null, $user);
-    $viewPermission = Users_Privileges_Model::isPermitted($elementType, 'DetailView', $recordId);
+    // レコード単位で判定する（以前は未定義の $recordId を渡していたため、
+    // モジュールを使えるかどうかしか見ていなかった）
+    $viewPermission = $meta->hasPermission(EntityMeta::$RETRIEVE, $id);
     if (!$viewPermission || !in_array($elementType, $types['types'])) {
         throw new WebServiceException(WebServiceErrorCode::$ACCESSDENIED, "Permission to perform the operation is denied");
     }
