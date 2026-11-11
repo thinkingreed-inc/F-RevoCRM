@@ -235,12 +235,13 @@ class Vtiger_WebUI extends Vtiger_EntryPoint {
 			if ($handler) {
 				vglobal('currentModule', $module);
 
-				// Ensure handler validates the request
-				$handler->validateRequest($request);
-
+				// 未ログインのリクエストをハンドラ固有の検証処理に到達させないよう、ログイン確認を先に行う
 				if ($handler->loginRequired()) {
 					$this->checkLogin ($request);
 				}
+
+				// Ensure handler validates the request
+				$handler->validateRequest($request);
 				//TODO : Need to review the design as there can potential security threat
 //				$skipList = array('Users', 'Home', 'CustomView', 'Import', 'Export', 'Inventory', 'Vtiger', 'PriceBooks', 'Migration', 'Install');
 //
