@@ -17,6 +17,18 @@ class Install_Index_view extends Vtiger_View_Controller {
 		return false;
 	}
 
+	/**
+	 * インストール済みの環境ではインストーラーを一切実行させない
+	 * （未認証で DB 接続先を指定した接続試行や環境情報の表示ができてしまうため）
+	 */
+	public function checkPermission(Vtiger_Request $request) {
+		$webuiInstance = new Vtiger_WebUI();
+		if ($webuiInstance->isInstalled()) {
+			throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+		}
+		return true;
+	}
+
 	public function __construct() {
 		$this->exposeMethod('Step1');
 		$this->exposeMethod('Step2');
