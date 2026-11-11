@@ -1,5 +1,7 @@
 <?php
 
+require_once 'include/utils/CompanyLogoUploader.php';
+
 /* +**********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.1
  * ("License"); You may not use this file except in compliance with the License
@@ -35,28 +37,14 @@ class Settings_Vtiger_CompanyDetailsSave_Action extends Settings_Vtiger_Basic_Ac
 			$logoName = false;
 			if(!empty($_FILES['logo']['name'])) {
 				$logoDetails = $_FILES['logo'];
-				$fileType = explode('/', $logoDetails['type']);
-				$fileType = $fileType[1];
-
-				if (!$logoDetails['size'] || !in_array($fileType, Settings_Vtiger_CompanyDetails_Model::$logoSupportedFormats)) {
+				// 実画像判定・PHP タグ検査・ファイル名と拡張子のサーバ側決定は共通処理で行う
+				$validatedLogoName = CompanyLogoUploader::validate($logoDetails);
+				if ($validatedLogoName === false) {
 					$saveLogo = false;
-				}
-
-				//mime type check
-				$mimeType = mime_content_type($logoDetails['tmp_name']);
-				$mimeTypeContents = explode('/', $mimeType);
-				if (!$logoDetails['size'] || $mimeTypeContents[0] != 'image' || !in_array($mimeTypeContents[1], Settings_Vtiger_CompanyDetails_Model::$logoSupportedFormats)) {
+				} else if (CompanyLogoUploader::save($logoDetails, $validatedLogoName)) {
+					$logoName = $validatedLogoName;
+				} else {
 					$saveLogo = false;
-				}
-
-				// Check for php code injection
-				$imageContents = file_get_contents($logoDetails["tmp_name"]);
-				if (preg_match('/(<\?php?(.*?))/i', $imageContents) == 1) {
-					$saveLogo = false;
-				}
-				if ($saveLogo) {
-					$logoName = ltrim(basename(' '.Vtiger_Util_Helper::sanitizeUploadFileName($logoDetails['name'], vglobal('upload_badext'))));
-					$moduleModel->saveLogo($logoName);
 				}
 			}else{
 				$saveLogo = true;

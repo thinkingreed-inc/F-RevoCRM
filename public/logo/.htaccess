@@ -1,0 +1,7 @@
+# ロゴ置き場は画像のみ配信する（PHP 等がアップロードされても実行・配信させない）
+<FilesMatch ".">
+    Require all denied
+</FilesMatch>
+<FilesMatch "(?i)\.(png|jpe?g|gif|ico)$">
+    Require all granted
+</FilesMatch>

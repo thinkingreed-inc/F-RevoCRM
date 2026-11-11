@@ -1,5 +1,7 @@
 <?php
 
+require_once 'include/utils/CompanyLogoUploader.php';
+
 /*+**********************************************************************************
  * The contents of this file are subject to the vtiger CRM Public License Version 1.1
  * ("License"); You may not use this file except in compliance with the License
@@ -15,33 +17,19 @@ class Settings_Vtiger_UpdateCompanyLogo_Action extends Settings_Vtiger_Basic_Act
 		$qualifiedModuleName = $request->getModule(false);
 		$moduleModel = Settings_Vtiger_CompanyDetails_Model::getInstance();
 
-		$saveLogo = $securityError = false;
-		$logoDetails = $_FILES['logo'];
-		$fileType = explode('/', $logoDetails['type']);
-		$fileType = $fileType[1];
+		$saveLogo = false;
+		$logoDetails = isset($_FILES['logo']) ? $_FILES['logo'] : null;
 
-		$logoContent = file_get_contents($logoDetails['tmp_name']);
-		if (preg_match('(<\?php?(.*?))', $logoContent) != 0) {
-			$securityError = true;
-		}
-
-		if (!$securityError) {
-			if ($logoDetails['size'] && in_array($fileType, Settings_Vtiger_CompanyDetails_Model::$logoSupportedFormats)) {
-				$saveLogo = true;
-			}
-
-			if ($saveLogo) {
-				$logoName = ltrim(basename(' '.Vtiger_Util_Helper::sanitizeUploadFileName($logoDetails['name'], vglobal('upload_badext'))));
-				$moduleModel->saveLogo();
-				$moduleModel->set('logoname', $logoName);
-				$moduleModel->save();
-			}
+		// 実画像判定・PHP タグ検査・ファイル名と拡張子のサーバ側決定は共通処理で行う
+		$logoName = CompanyLogoUploader::validate($logoDetails);
+		if ($logoName !== false && CompanyLogoUploader::save($logoDetails, $logoName)) {
+			$saveLogo = true;
+			$moduleModel->set('logoname', $logoName);
+			$moduleModel->save();
 		}
 
 		$reloadUrl = $moduleModel->getIndexViewUrl();
-		if ($securityError) {
-			$reloadUrl .= '&error=LBL_IMAGE_CORRUPTED';
-		} else if (!$saveLogo) {
+		if (!$saveLogo) {
 			$reloadUrl .= '&error=LBL_INVALID_IMAGE';
 		}
 		header('Location: ' . $reloadUrl);
