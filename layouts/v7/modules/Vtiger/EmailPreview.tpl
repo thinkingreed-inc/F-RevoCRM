@@ -24,7 +24,7 @@
 										<span class="pull-right">{vtranslate('LBL_FROM',$MODULE)}</span>
 									</span>
 									<span class="col-lg-8">
-										<span class="row-fluid">{$FROM}</span>
+										<span class="row-fluid">{$FROM|vtlib_purify}</span>
 									</span>
 								</span>
 							</div>
@@ -39,13 +39,13 @@
 										{/if}
 										{assign var=TO_EMAILS value=","|implode:$TO}
 										<span class="row-fluid">
-											<span class="col-sm-10 paddingLeft0"><p class="textOverflowEllipsis">{$TO_EMAILS}</p></span>
+											<span class="col-sm-10 paddingLeft0"><p class="textOverflowEllipsis">{$TO_EMAILS|vtlib_purify}</p></span>
 											{if $TO|@count > 1}
 												<span class="col-sm-2">
 													<a href="#" data-toggle="dropdown" style="text-transform: lowercase;">{vtranslate('LBL_MORE',$MODULE)}</a>
 													<ul class="dropdown-menu" style="padding:3px 6px; max-height:200px;" id="toAddressesDropdown">
 														{foreach item=TO_ADDRESS from=$TO}
-															<li>{$TO_ADDRESS}</li>
+															<li>{$TO_ADDRESS|vtlib_purify}</li>
 														{/foreach}
 													</ul>
 												</span>
@@ -91,7 +91,7 @@
 										</span>
 										<span class="col-lg-9">
 											<span class="row-fluid">
-												{$CC}
+												{$CC|vtlib_purify}
 											</span>
 										</span>
 									</span>
@@ -105,7 +105,7 @@
 										</span>
 										<span class="col-lg-9">
 											<span class="row-fluid">
-												{$BCC}
+												{$BCC|vtlib_purify}
 											</span>
 										</span>
 									</span>

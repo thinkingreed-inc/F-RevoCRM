@@ -848,7 +848,7 @@ Vtiger.Class("Vtiger_Detail_Js",{
 						}else {
 							app.event.trigger('post.EmailPreview.load',null);
 						}
-						jQuery('#emailPreviewIframe').contents().find('html').html(descriptionContent);
+						jQuery('#emailPreviewIframe').contents().find('html').html(app.helper.purifyContent(descriptionContent));
 						var height = $(window).height() * 0.6;
 						if(height > 600) {
 							height = 600;

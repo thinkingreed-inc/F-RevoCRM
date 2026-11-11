@@ -872,7 +872,7 @@ Vtiger_List_Js("MailManager_List_Js", {}, {
 							app.helper.showModal(data, {cb : function() {
 								var editInstance = new Emails_MassEdit_Js();
 								editInstance.registerEvents();
-								jQuery('#emailPreviewIframe').contents().find('html').html(descriptionContent);
+								jQuery('#emailPreviewIframe').contents().find('html').html(app.helper.purifyContent(descriptionContent));
 								var height = $(window).height() * 0.6;
 								if(height > 600) {
 									height = 600;
@@ -1122,7 +1122,7 @@ Vtiger_List_Js("MailManager_List_Js", {}, {
 					app.helper.showModal(data, {cb:function() {
 						var editInstance = new Emails_MassEdit_Js();
 						editInstance.registerEvents();
-						jQuery('#emailPreviewIframe').contents().find('html').html(descriptionContent);
+						jQuery('#emailPreviewIframe').contents().find('html').html(app.helper.purifyContent(descriptionContent));
 						var height = $(window).height() * 0.6;
 						if(height > 600) {
 							height = 600;
