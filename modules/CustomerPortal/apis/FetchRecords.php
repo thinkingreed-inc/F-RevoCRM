@@ -54,8 +54,10 @@ class CustomerPortal_FetchRecords extends CustomerPortal_API_Abstract {
 			if (empty($pageLimit))
 				$pageLimit = CustomerPortal_Config::$DEFAULT_PAGE_LIMIT;
 
-			if (empty($groupConditionsBy))
-				$groupConditionsBy = 'AND';
+			// 以下の値は VTQL に直接埋め込むため、結合子は AND / OR、ページ指定は整数に限定する
+			$groupConditionsBy = (strtoupper((string) $groupConditionsBy) === 'OR') ? 'OR' : 'AND';
+			$page = max(0, (int) $page);
+			$pageLimit = max(1, (int) $pageLimit);
 
 			if (!CustomerPortal_Utils::isModuleActive($module)) {
 				throw new Exception("Module not accessible", 1412);
