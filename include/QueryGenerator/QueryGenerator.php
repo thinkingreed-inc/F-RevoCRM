@@ -1139,11 +1139,12 @@ class QueryGenerator {
 							}
 						}
 					}
+					// 値はリクエスト由来のため、他の演算子と同様に必ずクォートして埋め込む
 					if($valueArray[0] != "") {
-						$sql[] = ">= $valueArray[0]";
+						$sql[] = ">= ".$db->quote($valueArray[0]);
 					}
 					if($valueArray[1] != "") {
-						$sql[] = "<= $valueArray[1]";
+						$sql[] = "<= ".$db->quote($valueArray[1]);
 					}
 				}
 				continue;
