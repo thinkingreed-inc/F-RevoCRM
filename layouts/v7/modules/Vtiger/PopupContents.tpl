@@ -119,7 +119,16 @@
                                 <span {if !empty($LISTVIEW_ENTRY_VALUE)} class="picklist-color picklist-{$LISTVIEW_HEADER->getId()}-{Vtiger_Util_Helper::convertSpaceToHyphen(trim($MULTI_PICKLIST_VALUE))}" {/if}> {trim($MULTI_PICKLIST_VALUES[$MULTI_PICKLIST_INDEX])} </span>
                             {/foreach}
                         {else}
-                            {vtranslate($LISTVIEW_ENTRY->get($LISTVIEW_HEADERNAME), $MODULE)}
+                            {* vtranslate() は値を HTML デコードするため、保存されたスクリプトがそのまま出力されないようにする *}
+                            {assign var=POPUP_ENTRY_VALUE value=$LISTVIEW_ENTRY->get($LISTVIEW_HEADERNAME)}
+                            {assign var=POPUP_DISPLAY_VALUE value=vtranslate($POPUP_ENTRY_VALUE, $MODULE)}
+                            {if $LISTVIEW_HEADER->getFieldDataType() eq 'string' || $LISTVIEW_HEADER->getFieldDataType() eq 'text'}
+                                {vtlib_purify($POPUP_DISPLAY_VALUE)}
+                            {elseif $POPUP_DISPLAY_VALUE eq decode_html($POPUP_ENTRY_VALUE)}
+                                {$POPUP_ENTRY_VALUE}
+                            {else}
+                                {$POPUP_DISPLAY_VALUE}
+                            {/if}
                         {/if}
                     </td>
                     {/foreach}

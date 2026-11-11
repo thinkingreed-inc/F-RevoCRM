@@ -172,6 +172,15 @@
 							{assign var=LISTVIEW_ENTRY_RAWVALUE value=$LISTVIEW_ENTRY->getTitle($LISTVIEW_HEADER)}
 						{/if}
 						{assign var=LISTVIEW_ENTRY_VALUE value=$LISTVIEW_ENTRY->get($LISTVIEW_HEADERNAME)}
+						{* vtranslate() は値を HTML デコードするため、Webservice やインポートで保存されたスクリプトがそのまま出力されないようにする *}
+						{assign var=LISTVIEW_ENTRY_DISPLAY_VALUE value=vtranslate($LISTVIEW_ENTRY_VALUE, $MODULE)}
+						{if $LISTVIEW_HEADER->getFieldDataType() eq 'string' || $LISTVIEW_HEADER->getFieldDataType() eq 'text'}
+							{* 利用者の入力値: 画面入力と同じ無害化を通し、タグによる装飾は従来どおり表示する *}
+							{assign var=LISTVIEW_ENTRY_DISPLAY_VALUE value=vtlib_purify($LISTVIEW_ENTRY_DISPLAY_VALUE)}
+						{elseif $LISTVIEW_ENTRY_DISPLAY_VALUE eq decode_html($LISTVIEW_ENTRY_VALUE)}
+							{* 翻訳が無い値（メールアドレスのリンク等、組み立て済みの HTML）はデコード前のエスケープ済みの値を出力する *}
+							{assign var=LISTVIEW_ENTRY_DISPLAY_VALUE value=$LISTVIEW_ENTRY_VALUE}
+						{/if}
 						<td class="listViewEntryValue" data-name="{$LISTVIEW_HEADER->get('name')}" title="{$LISTVIEW_ENTRY->getTitle($LISTVIEW_HEADER)|strip_tags}" data-rawvalue="{$LISTVIEW_ENTRY_RAWVALUE}" data-field-type="{$LISTVIEW_HEADER->getFieldDataType()}">
 							<span class="fieldValue">
 								<span class="value">
@@ -231,9 +240,9 @@
 											{$LISTVIEW_ENTRY->getTitle($LISTVIEW_HEADER)}
 										{else if $LISTVIEW_HEADER->get('uitype') eq '360'}
 										{else if $LISTVIEW_HEADER->getFieldDataType() eq 'string' || $LISTVIEW_HEADER->getFieldDataType() eq 'text'}
-											{Vtiger_Text_UIType::linkifyUrlsForList(vtranslate($LISTVIEW_ENTRY_VALUE, $MODULE))}
+											{Vtiger_Text_UIType::linkifyUrlsForList($LISTVIEW_ENTRY_DISPLAY_VALUE)}
 										{else}
-											{vtranslate($LISTVIEW_ENTRY_VALUE, $MODULE)}
+											{$LISTVIEW_ENTRY_DISPLAY_VALUE}
 										{/if}
 									{/if}
 								</span>
