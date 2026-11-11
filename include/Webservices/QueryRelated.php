@@ -58,12 +58,13 @@ function vtws_query_related($query, $id, $relatedLabel, $user, $filterClause = n
 	// Rewrite query and extract related records if there at least one.
     if (!empty($relatedIds)) {    	
         $relatedIdClause = "id IN ('".implode("','", $relatedIds)."')";
-        if (stripos($query, 'WHERE') == false) {
+        $queryParts = preg_split('/\bWHERE\b/i', $query, 2);
+        if (count($queryParts) < 2) {
             $query .= " WHERE " . $relatedIdClause;
         } else {
-            $queryParts = explode('WHERE', $query);
-            $query = $queryParts[0] ." WHERE " . $relatedIdClause;
-            $query .= " AND " .$queryParts[1];
+            // VTQL は条件の括弧によるグループ化ができないため、「関連ID AND 条件1 OR 条件2」だと
+            // 条件2 側で関連ID の制限が外れる。OR で区切られた各条件に関連ID の条件を付与する
+            $query = $queryParts[0] ." WHERE " . vtws_query_related_distribute_condition($relatedIdClause, $queryParts[1]);
         }
         if(!empty($filterClause)){
             $query .= " " . $filterClause;
@@ -74,4 +75,56 @@ function vtws_query_related($query, $id, $relatedLabel, $user, $filterClause = n
 
 	VTWS_PreserveGlobal::flush();	
     return $relatedRecords;
+}
+
+/**
+ * WHERE 条件をトップレベルの OR で分割し、それぞれに関連ID の条件を AND で付与する
+ * （AND は OR より優先されるため「関連ID AND 条件1 OR 関連ID AND 条件2」となる）
+ * @param string $relatedIdClause 関連ID の条件
+ * @param string $condition WHERE より後ろの条件
+ * @return string
+ */
+function vtws_query_related_distribute_condition($relatedIdClause, $condition) {
+    $parts = array();
+    $current = '';
+    $inQuote = false;
+    $depth = 0;
+    $length = strlen($condition);
+    for ($i = 0; $i < $length; $i++) {
+        $char = $condition[$i];
+        if ($inQuote) {
+            $current .= $char;
+            if ($char === "'") {
+                if ($i + 1 < $length && $condition[$i + 1] === "'") {
+                    // '' は文字列中の引用符
+                    $current .= "'";
+                    $i++;
+                } else {
+                    $inQuote = false;
+                }
+            }
+            continue;
+        }
+        if ($char === "'") {
+            $inQuote = true;
+        } else if ($char === '(') {
+            $depth++;
+        } else if ($char === ')') {
+            $depth--;
+        } else if ($depth === 0 && preg_match('/\G(?<!\w)OR(?!\w)/i', $condition, $m, 0, $i)) {
+            $parts[] = $current;
+            $current = '';
+            $i += 1;
+            continue;
+        }
+        $current .= $char;
+    }
+    $parts[] = $current;
+
+    $conditions = array();
+    foreach ($parts as $part) {
+        $part = trim($part);
+        $conditions[] = ($part === '') ? $relatedIdClause : $relatedIdClause . ' AND ' . $part;
+    }
+    return implode(' OR ', $conditions);
 }
