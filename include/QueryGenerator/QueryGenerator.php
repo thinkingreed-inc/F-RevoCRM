@@ -1313,6 +1313,7 @@ class QueryGenerator {
 	}
 
 	public function startGroup($groupType) {
+		$groupType = self::sanitizeConditionGlue($groupType, true);
 		$this->groupInfo .= " $groupType (";
 	}
 
@@ -1321,7 +1322,29 @@ class QueryGenerator {
 	}
 
 	public function addConditionGlue($glue) {
+		$glue = self::sanitizeConditionGlue($glue);
 		$this->groupInfo .= " $glue ";
+	}
+
+	/**
+	 * 条件の結合子（AND / OR）を検証する。結合子は SQL にそのまま連結されるため、それ以外は受け付けない
+	 * @param mixed $glue
+	 * @param bool $allowEmpty 空文字を許可するか（グループ開始時）
+	 * @return string 大文字に正規化した結合子
+	 * @throws Exception
+	 */
+	public static function sanitizeConditionGlue($glue, $allowEmpty = false) {
+		if ($glue !== null && !is_string($glue)) {
+			throw new Exception('Invalid condition glue');
+		}
+		$normalized = strtoupper(trim((string)$glue));
+		if ($normalized === self::$AND || $normalized === self::$OR) {
+			return $normalized;
+		}
+		if ($allowEmpty && $normalized === '') {
+			return '';
+		}
+		throw new Exception('Invalid condition glue');
 	}
 
 	public function addUserSearchConditions($input) {

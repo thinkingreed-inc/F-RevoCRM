@@ -1027,6 +1027,39 @@ class ReportRun extends CRMEntity {
 		return $advft_criteria;
 	}
 
+	/**
+	 * 絞り込み条件の結合子を AND / OR（空文字可）に限定する
+	 * @param mixed $glue
+	 * @return string
+	 * @throws Exception
+	 */
+	protected function sanitizeAdvFilterGlue($glue) {
+		if ($glue !== null && !is_string($glue)) {
+			throw new Exception('Invalid condition glue');
+		}
+		$normalized = strtoupper(trim((string)$glue));
+		if ($normalized === '' || $normalized === 'AND' || $normalized === 'OR') {
+			return $normalized;
+		}
+		throw new Exception('Invalid condition glue');
+	}
+
+	/**
+	 * 絞り込み条件の列指定（テーブル名:列名:ラベル:項目名:型）のうち、SQL に連結されるテーブル名・列名が識別子の形式であることを確認する
+	 * @param mixed $fieldcolname
+	 * @return void
+	 * @throws Exception
+	 */
+	protected function validateAdvFilterColumnName($fieldcolname) {
+		if ($fieldcolname === null || $fieldcolname === '') {
+			return;
+		}
+		$parts = explode(':', (string)$fieldcolname);
+		if (!preg_match('/^[A-Za-z0-9_]+$/', $parts[0]) || !isset($parts[1]) || !preg_match('/^[A-Za-z0-9_]+$/', $parts[1])) {
+			throw new Exception('Invalid filter column');
+		}
+	}
+
 	function generateAdvFilterSql($advfilterlist) {
 
 		global $adb;
@@ -1036,7 +1069,8 @@ class ReportRun extends CRMEntity {
 		$dateSpecificConditions = $customView->getStdFilterConditions();
 		$specialDateComparators = array('yesterday', 'today', 'tomorrow');
 		foreach ($advfilterlist as $groupindex => $groupinfo) {
-			$groupcondition = $groupinfo['condition'];
+			// 結合子・列名は SQL にそのまま連結されるため、AND/OR と識別子の形式に限定する
+			$groupcondition = $this->sanitizeAdvFilterGlue($groupinfo['condition']);
 			$groupcolumns = $groupinfo['columns'];
 
 			if (php7_count($groupcolumns) > 0) {
@@ -1046,7 +1080,8 @@ class ReportRun extends CRMEntity {
 					$fieldcolname = $columninfo["columnname"];
 					$comparator = $columninfo["comparator"];
 					$value = $columninfo["value"];
-					$columncondition = $columninfo["column_condition"];
+					$columncondition = $this->sanitizeAdvFilterGlue($columninfo["column_condition"]);
+					$this->validateAdvFilterColumnName($fieldcolname);
 					$advcolsql = array();
 
 					$selectedFields = explode(':', $fieldcolname);
