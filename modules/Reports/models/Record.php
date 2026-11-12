@@ -459,6 +459,9 @@ class Reports_Record_Model extends Vtiger_Record_Model {
 		$db = PearDatabase::getInstance();
 		$currentUser = Users_Record_Model::getCurrentUserModel();
 
+		// 保存した定義は実行時に SQL へ連結されるため、保存前に形式を検証する
+		$this->validateDefinition();
+
 		$reportId = $this->getId();
 
 		//Newly created records are always as Private, only shared users can see report
@@ -686,6 +689,7 @@ class Reports_Record_Model extends Vtiger_Record_Model {
 
 		$reportId = $this->getId();
 		$advancedFilter = $this->get('advancedFilter');
+		self::validateAdvancedFilter($advancedFilter);
 		if(!empty($advancedFilter)) {
 
 			$db->pquery('DELETE FROM vtiger_relcriteria WHERE queryid = ?', array($reportId));
@@ -1504,5 +1508,189 @@ class Reports_Record_Model extends Vtiger_Record_Model {
 		}
 
 		return $array;	
+	}
+
+	/**
+	 * レポート定義（表示列・並び順・集計・標準フィルタ・絞り込み・グラフ）の形式を検証する。
+	 * これらは実行時に SQL へ連結されるため、識別子・決まった値・日付の形式以外は受け付けない。
+	 * @throws AppException
+	 */
+	public function validateDefinition() {
+		foreach (self::decodeListValue($this->get('selectedFields')) as $column) {
+			if (!empty($column) && !self::isValidReportColumn(decode_html($column))) {
+				self::throwInvalidDefinition();
+			}
+		}
+
+		foreach (self::decodeListValue($this->get('sortFields')) as $fieldInfo) {
+			if (!is_array($fieldInfo)) {
+				self::throwInvalidDefinition();
+			}
+			$column = (string)($fieldInfo[0] ?? '');
+			$sortOrder = (string)($fieldInfo[1] ?? '');
+			$groupBy = (string)($fieldInfo[2] ?? '');
+			if (($column !== '' && $column !== 'none' && !self::isValidReportColumn($column))
+					|| !in_array($sortOrder, array('', 'Ascending', 'Descending'), true)
+					|| !in_array(strtolower($groupBy), array('', 'none', 'year', 'month', 'quarter'), true)) {
+				self::throwInvalidDefinition();
+			}
+		}
+
+		foreach (self::decodeListValue($this->get('calculationFields')) as $column) {
+			if (!self::isValidCalculationColumn($column)) {
+				self::throwInvalidDefinition();
+			}
+		}
+
+		$standardFilter = $this->get('standardFilter');
+		if (!empty($standardFilter)) {
+			if (!is_array($standardFilter)) {
+				self::throwInvalidDefinition();
+			}
+			$field = $standardFilter['field'] ?? '';
+			if (($field !== '' && $field !== 'none' && !self::isValidReportColumn($field))
+					|| !preg_match('/^[A-Za-z0-9_]*$/', (string)($standardFilter['type'] ?? ''))
+					|| !self::isValidDateValue($standardFilter['start'] ?? '')
+					|| !self::isValidDateValue($standardFilter['end'] ?? '')) {
+				self::throwInvalidDefinition();
+			}
+		}
+
+		self::validateAdvancedFilter($this->get('advancedFilter'));
+
+		$reportTypeData = $this->get('reporttypedata');
+		if (!empty($reportTypeData)) {
+			$data = is_string($reportTypeData) ? json_decode(decode_html($reportTypeData), true) : $reportTypeData;
+			if (!is_array($data)) {
+				self::throwInvalidDefinition();
+			}
+			$groupByFields = isset($data['groupbyfield']) ? (array)$data['groupbyfield'] : array();
+			foreach ($groupByFields as $column) {
+				if (!empty($column) && !self::isValidReportColumn($column, true)) {
+					self::throwInvalidDefinition();
+				}
+			}
+			$dataFields = isset($data['datafields']) ? (array)$data['datafields'] : array();
+			foreach ($dataFields as $column) {
+				if ($column !== 'count(*)' && !self::isValidReportColumn($column, true)) {
+					self::throwInvalidDefinition();
+				}
+			}
+		}
+	}
+
+	/**
+	 * 絞り込み条件の列指定と結合子を検証する
+	 * @param mixed $advancedFilter
+	 * @throws AppException
+	 */
+	public static function validateAdvancedFilter($advancedFilter) {
+		if (empty($advancedFilter)) {
+			return;
+		}
+		if (!is_array($advancedFilter)) {
+			self::throwInvalidDefinition();
+		}
+		foreach ($advancedFilter as $groupInfo) {
+			if (empty($groupInfo)) {
+				continue;
+			}
+			if (!is_array($groupInfo) || !self::isValidGlue($groupInfo['condition'] ?? '')) {
+				self::throwInvalidDefinition();
+			}
+			$columns = isset($groupInfo['columns']) && is_array($groupInfo['columns']) ? $groupInfo['columns'] : array();
+			foreach ($columns as $columnCondition) {
+				if (empty($columnCondition)) {
+					continue;
+				}
+				if (!is_array($columnCondition)
+						|| (!empty($columnCondition['columnname']) && !self::isValidReportColumn($columnCondition['columnname']))
+						|| !self::isValidGlue($columnCondition['column_condition'] ?? '')) {
+					self::throwInvalidDefinition();
+				}
+			}
+		}
+	}
+
+	/**
+	 * レポートの列指定「テーブル名:列名:モジュール_ラベル:項目名:型[:補足]」を検証する
+	 * 補足（6 番目）はグラフで使う集計関数（SUM/AVG/MIN/MAX）または日付のまとめ方（Y/M/W/MY）
+	 * @param mixed $column
+	 * @param bool $allowSuffix 補足（6 番目）を許可するか
+	 * @return bool
+	 */
+	public static function isValidReportColumn($column, $allowSuffix = false) {
+		if (!is_string($column)) {
+			return false;
+		}
+		$parts = explode(':', $column);
+		if (count($parts) < 4 || count($parts) > ($allowSuffix ? 6 : 5)) {
+			return false;
+		}
+		if (!preg_match('/^[A-Za-z0-9_]+$/', $parts[0]) || !preg_match('/^[A-Za-z0-9_]+$/', $parts[1])
+				|| !self::isSafeReportLabel($parts[2]) || !preg_match('/^[A-Za-z0-9_]*$/', $parts[3])) {
+			return false;
+		}
+		if (isset($parts[4]) && !preg_match('/^[A-Za-z0-9_~]*$/', $parts[4])) {
+			return false;
+		}
+		if (isset($parts[5]) && !in_array($parts[5], array('SUM', 'AVG', 'MIN', 'MAX', 'Y', 'M', 'W', 'MY'), true)) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * 集計列の指定「cb:テーブル名:列名:ラベル:集計種別(2-5)」を検証する
+	 * @param mixed $column
+	 * @return bool
+	 */
+	public static function isValidCalculationColumn($column) {
+		if (!is_string($column)) {
+			return false;
+		}
+		$parts = explode(':', $column);
+		return count($parts) === 5 && $parts[0] === 'cb'
+			&& preg_match('/^[A-Za-z0-9_]+$/', $parts[1]) && preg_match('/^[A-Za-z0-9_]+$/', $parts[2])
+			&& self::isSafeReportLabel($parts[3]) && in_array($parts[4], array('2', '3', '4', '5'), true);
+	}
+
+	/**
+	 * ラベル部分は SQL の別名として引用符内に入るため、引用符・バックスラッシュ・制御文字を含まないことを確認する
+	 * （項目名に括弧や & などを含む正規のラベルがあるため、文字種での限定はしない）
+	 * @param mixed $label
+	 * @return bool
+	 */
+	public static function isSafeReportLabel($label) {
+		if (!is_string($label) || $label === '') {
+			return false;
+		}
+		$decoded = decode_html(decode_html($label));
+		return !preg_match('/[\'"`\\\\\x00-\x1F]/', $decoded);
+	}
+
+	private static function isValidGlue($glue) {
+		return $glue === null || in_array(strtolower(trim((string)$glue)), array('', 'and', 'or'), true);
+	}
+
+	private static function isValidDateValue($value) {
+		return $value === null || $value === '' || (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value));
+	}
+
+	/**
+	 * JSON 文字列で渡される一覧を配列にする
+	 * @param mixed $value
+	 * @return array<int|string, mixed>
+	 */
+	private static function decodeListValue($value) {
+		if (is_string($value) && $value !== '') {
+			$decoded = json_decode($value, true);
+			return is_array($decoded) ? $decoded : array($value);
+		}
+		return is_array($value) ? $value : array();
+	}
+
+	private static function throwInvalidDefinition() {
+		throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
 	}
 }

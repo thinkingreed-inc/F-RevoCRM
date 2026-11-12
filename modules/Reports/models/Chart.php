@@ -131,6 +131,9 @@ abstract class Base_Chart extends Vtiger_Base_Model{
 			foreach($columns as $column) {
 				if($column == 'count(*)') {
 					$this->setRecordCount();
+				} else if(!Reports_Record_Model::isValidReportColumn($column, true)) {
+					// 集計関数や列指定は SQL に連結されるため、形式が不正なものは使わない
+					continue;
 				} else {
 
 					$fieldModel = $this->getFieldModelByReportColumnName($column);
@@ -176,6 +179,9 @@ abstract class Base_Chart extends Vtiger_Base_Model{
 
 		if(is_array($columns)) {
 			foreach($columns as $column) {
+				if(!Reports_Record_Model::isValidReportColumn($column, true)) {
+					continue;
+				}
 				$fieldModel = $this->getFieldModelByReportColumnName($column);
 
 				if($fieldModel) {
