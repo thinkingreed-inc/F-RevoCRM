@@ -458,7 +458,8 @@ class Vtiger_InventoryPDFController {
 
 		// $loop-limit-x$ 取得する子レコードの最大数を設定
 		preg_match_all('/(?<=' . preg_quote('$loop-limit-', "/") . ').*?(?=' . preg_quote('$', "/") . ')/', $template, $limitmatch);
-		$looplimit = $limitmatch[0][0];
+		// LIMIT 句に連結されるため整数に限る
+		$looplimit = isset($limitmatch[0][0]) && ctype_digit(trim($limitmatch[0][0])) ? (int)trim($limitmatch[0][0]) : '';
 
 		preg_match_all('/<tr((?:(?!<).)*)>((?:(?!<tr).)*)\$loop-child\$.*?<\/tr>/is', $template, $blankrowsmatch);
 		$template = preg_replace('/\$loop-limit-.*\$/', '', $template);
@@ -564,69 +565,7 @@ class Vtiger_InventoryPDFController {
 	private static function getChildReferenceRecordIdWithConditions($parentModuleName, $childConditions, $childModuleName, $childModuleReferenceColumn, $recordId, $looplimit, $startcount, $limitcount)
 	{
 		// 子モジュールの条件を設定する場合[FUNCTION|子モジュール項目名|=|値|FUNCTION]
-		$allowOperator = array("==" => "=", "===" => "=", "<=>" => "<=>", "<>" => "<>", "!=" => "!=", "!==" => "!=", "<" => "<", "<=" => "<=", ">" => ">", ">=" => ">=", "contain" => "LIKE", "notcontain" => "NOT LIKE");
-		$keywordfrom = "[FUNCTION|";
-		$keywordto = "|FUNCTION]";
-		$pattern = '/(?<=' . preg_quote($keywordfrom, "/") . ').*?(?=' . preg_quote($keywordto, "/") . ')/';
-		preg_match_all($pattern, $childConditions, $matchChildCondition);
-		$childMouleWhereQuery = "";
-		$childMouleSortQuery = "";
-		foreach ($matchChildCondition[0] as $key => $matchChildConditionValue) {
-			$matchingvaluearray = explode("|", $matchChildConditionValue);
-			$ifcount = php7_count($matchingvaluearray);
-			$ifjoincount = floor($ifcount / 4);
-			$functionname = $matchingvaluearray[0];
-
-			switch ($functionname) {
-				case 'loop-child_where':
-					for ($i = 0; $i < $ifjoincount; $i++) {
-						$matchingvalue = str_replace("​", "", str_replace('$', '', $matchingvaluearray[$i * 4 + 1]));
-						$matchingReferenceValue = explode('-', $matchingvalue)[1];
-						$columnname = explode(':', $matchingReferenceValue)[1]; // 子モジュール項目名
-
-						if ($allowOperator[$matchingvaluearray[$i * 4 + 2]]) {
-							$operator = $allowOperator[$matchingvaluearray[$i * 4 + 2]]; // 比較演算子　$allowOperatorに含まれているものだけを使用する。
-							$addstring = "";
-							if (in_array($operator, array("LIKE", "NOT LIKE"))) {
-								$addstring = "%";
-							}
-							$comparisonDestination = html_entity_decode($matchingvaluearray[$i * 4 + 3]); // 比較する値
-							if ($i > 0) {
-								$andor = $matchingvaluearray[$i * 4];
-							}
-							switch ($andor) {
-								case 'AND':
-									$childMouleWhereQuery .= " AND " . getTableNameForField($childModuleName, $columnname) . "." . $columnname . " " . $operator . " '$addstring" . $comparisonDestination . "$addstring' ";
-									break;
-								case 'OR':
-									$childMouleWhereQuery .= " OR " . getTableNameForField($childModuleName, $columnname) . "." . $columnname .  " " . $operator . " '$addstring" . $comparisonDestination . "$addstring' ";
-									break;
-								default:
-									$childMouleWhereQuery .= " AND (" . getTableNameForField($childModuleName, $columnname) . "." . $columnname .  " " . $operator . " '$addstring" . $comparisonDestination . "$addstring' ";
-									break;
-							}
-						}
-					}
-					$childMouleWhereQuery .= " ) ";
-					break;
-				case 'loop-child_sortorder':
-					$sortcolumnname = $matchingvaluearray[1];
-					$matchingvalue = str_replace("​", "", str_replace('$', '', $sortcolumnname));
-					$matchingReferenceValue = explode('-', $matchingvalue)[1];
-					$columnname = explode(':', $matchingReferenceValue)[1]; // 子モジュール項目名
-
-					$sortorder = $matchingvaluearray[2];
-
-					$childMouleSortQuery .= " ORDER BY " . getTableNameForField($childModuleName, $columnname) . "." . $columnname . " ";
-					if (in_array($sortorder, array("ASC", "DESC", "asc", "desc"))) {
-						$childMouleSortQuery .= $sortorder . " ";
-					}
-					break;
-				default:
-					# code...
-					break;
-			}
-		}
+		list($childMouleWhereQuery, $childMouleSortQuery) = self::buildChildConditionQuery($childConditions, $childModuleName, true);
 
 		// 条件を指定して子モジュールを取得する。
 		$referenceRecordIds = Vtiger_Functions::getChildReferenceRecordId($parentModuleName, $childModuleReferenceColumn, $childModuleName, $recordId, $childMouleWhereQuery, $childMouleSortQuery, $looplimit, $startcount, $limitcount);
@@ -636,6 +575,24 @@ class Vtiger_InventoryPDFController {
 	private static function getChildReferenceRecordCountWithConditions($parentModuleName, $childConditions, $childModuleName, $childModuleReferenceColumn, $recordId)
 	{
 		// 子モジュールの条件を設定する場合[FUNCTION|子モジュール項目名|=|値|FUNCTION]
+		list($childMouleWhereQuery, $childMouleSortQuery) = self::buildChildConditionQuery($childConditions, $childModuleName, false);
+
+		// 条件を指定して子モジュールを取得する。
+		$referenceRecordCount = Vtiger_Functions::getChildReferenceRecordCount($parentModuleName, $childModuleReferenceColumn, $childModuleName, $recordId, $childMouleWhereQuery, $childMouleSortQuery);
+		return $referenceRecordCount;
+	}
+
+	/**
+	 * テンプレートの子モジュール条件 [FUNCTION|子モジュール項目名|=|値|FUNCTION] から WHERE 句と ORDER BY 句を組み立てる。
+	 * テンプレートは利用者が編集できるため、列名は子モジュールの項目に存在するものに限り、比較値はエスケープし、結合子は AND/OR に限る。
+	 * @param string $childConditions
+	 * @param string $childModuleName
+	 * @param bool $withSort 並び順（loop-child_sortorder）を解釈するか
+	 * @return array{0: string, 1: string} WHERE 句, ORDER BY 句
+	 */
+	private static function buildChildConditionQuery($childConditions, $childModuleName, $withSort)
+	{
+		$adb = PearDatabase::getInstance();
 		$allowOperator = array("==" => "=", "===" => "=", "<=>" => "<=>", "<>" => "<>", "!=" => "!=", "!==" => "!=", "<" => "<", "<=" => "<=", ">" => ">", ">=" => ">=", "contain" => "LIKE", "notcontain" => "NOT LIKE");
 		$keywordfrom = "[FUNCTION|";
 		$keywordto = "|FUNCTION]";
@@ -651,45 +608,77 @@ class Vtiger_InventoryPDFController {
 
 			switch ($functionname) {
 				case 'loop-child_where':
+					$opened = false;
 					for ($i = 0; $i < $ifjoincount; $i++) {
-						$matchingvalue = str_replace("​", "", str_replace('$', '', $matchingvaluearray[$i * 4 + 1]));
-						$matchingReferenceValue = explode('-', $matchingvalue)[1];
-						$columnname = explode(':', $matchingReferenceValue)[1]; // 子モジュール項目名
-
-						if ($allowOperator[$matchingvaluearray[$i * 4 + 2]]) {
-							$operator = $allowOperator[$matchingvaluearray[$i * 4 + 2]]; // 比較演算子　$allowOperatorに含まれているものだけを使用する。
-							$addstring = "";
-							if (in_array($operator, array("LIKE", "NOT LIKE"))) {
-								$addstring = "%";
-							}
-							$comparisonDestination = html_entity_decode($matchingvaluearray[$i * 4 + 3]); // 比較する値
-							if ($i > 0) {
-								$andor = $matchingvaluearray[$i * 4];
-							}
-							switch ($andor) {
-								case 'AND':
-									$childMouleWhereQuery .= " AND " . getTableNameForField($childModuleName, $columnname) . "." . $columnname . " " . $operator . " '$addstring" . $comparisonDestination . "$addstring' ";
-									break;
-								case 'OR':
-									$childMouleWhereQuery .= " OR " . getTableNameForField($childModuleName, $columnname) . "." . $columnname .  " " . $operator . " '$addstring" . $comparisonDestination . "$addstring' ";
-									break;
-								default:
-									$childMouleWhereQuery .= " AND (" . getTableNameForField($childModuleName, $columnname) . "." . $columnname .  " " . $operator . " '$addstring" . $comparisonDestination . "$addstring' ";
-									break;
-							}
+						$columnSql = self::getChildConditionColumnSql($childModuleName, $matchingvaluearray[$i * 4 + 1]);
+						$operatorKey = $matchingvaluearray[$i * 4 + 2];
+						if ($columnSql === null || !isset($allowOperator[$operatorKey])) {
+							continue;
+						}
+						$operator = $allowOperator[$operatorKey]; // 比較演算子　$allowOperatorに含まれているものだけを使用する。
+						$addstring = "";
+						if (in_array($operator, array("LIKE", "NOT LIKE"))) {
+							$addstring = "%";
+						}
+						// 比較する値はエスケープしてクォート内に埋め込む
+						$comparisonDestination = $adb->sql_escape_string(html_entity_decode($matchingvaluearray[$i * 4 + 3]));
+						$condition = $columnSql . " " . $operator . " '$addstring" . $comparisonDestination . "$addstring' ";
+						if (!$opened) {
+							$childMouleWhereQuery .= " AND (" . $condition;
+							$opened = true;
+						} else {
+							// 結合子は AND / OR のみ。それ以外は AND とみなす
+							$andor = strtoupper(trim($matchingvaluearray[$i * 4]));
+							$childMouleWhereQuery .= ($andor === 'OR' ? " OR " : " AND ") . $condition;
 						}
 					}
-					$childMouleWhereQuery .= " ) ";
+					if ($opened) {
+						$childMouleWhereQuery .= " ) ";
+					}
+					break;
+				case 'loop-child_sortorder':
+					if (!$withSort) {
+						break;
+					}
+					$columnSql = self::getChildConditionColumnSql($childModuleName, $matchingvaluearray[1]);
+					if ($columnSql === null) {
+						break;
+					}
+					$sortorder = $matchingvaluearray[2];
+
+					$childMouleSortQuery .= " ORDER BY " . $columnSql . " ";
+					if (in_array($sortorder, array("ASC", "DESC", "asc", "desc"))) {
+						$childMouleSortQuery .= $sortorder . " ";
+					}
 					break;
 				default:
 					# code...
 					break;
 			}
 		}
+		return array($childMouleWhereQuery, $childMouleSortQuery);
+	}
 
-		// 条件を指定して子モジュールを取得する。
-		$referenceRecordCount = Vtiger_Functions::getChildReferenceRecordCount($parentModuleName, $childModuleReferenceColumn, $childModuleName, $recordId, $childMouleWhereQuery, $childMouleSortQuery);
-		return $referenceRecordCount;
+	/**
+	 * 条件に指定された「$[親モジュール]子モジュール-参照項目:子モジュール項目$」から、子モジュール項目の「テーブル名.列名」を返す。
+	 * 子モジュールに存在しない列名・識別子として不正な列名の場合は null
+	 * @param string $childModuleName
+	 * @param string $variable
+	 * @return string|null
+	 */
+	private static function getChildConditionColumnSql($childModuleName, $variable)
+	{
+		$matchingvalue = str_replace("​", "", str_replace('$', '', (string)$variable));
+		$matchingReferenceValue = explode('-', $matchingvalue)[1] ?? '';
+		$columnname = explode(':', $matchingReferenceValue)[1] ?? ''; // 子モジュール項目名
+		if (!preg_match('/^[A-Za-z0-9_]+$/', $columnname)) {
+			return null;
+		}
+		$tableName = getTableNameForField($childModuleName, $columnname);
+		if (empty($tableName) || !preg_match('/^[A-Za-z0-9_]+$/', $tableName)) {
+			return null;
+		}
+		return $tableName . "." . $columnname;
 	}
 
 	// 製品サービスの値反映
