@@ -76,13 +76,22 @@ class Emails_MassSaveAjax_View extends Vtiger_Footer_View {
 				 */
 				$documentIds = $documentIds ? $documentIds : array();
 				foreach ($existingAttachments as $index =>  $existingAttachInfo) {
-					$existingAttachInfo['tmp_name'] = $existingAttachInfo['name'];
-					$existingAttachments[$index] = $existingAttachInfo;
+					if(!is_array($existingAttachInfo)) {
+						unset($existingAttachments[$index]);
+						continue;
+					}
 					if(array_key_exists('docid',$existingAttachInfo)) {
 						$documentIds[] = $existingAttachInfo['docid'];
 						unset($existingAttachments[$index]);
+						continue;
 					}
-
+					// パス・ファイル名はクライアントの値を使わず、添付IDから DB で引き直す
+					$attachmentInfo = $this->getPermittedAttachmentInfo($existingAttachInfo['fileid'] ?? null);
+					if($attachmentInfo === null) {
+						unset($existingAttachments[$index]);
+						continue;
+					}
+					$existingAttachments[$index] = $attachmentInfo;
 				}
 			}
 		}else{
@@ -121,6 +130,13 @@ class Emails_MassSaveAjax_View extends Vtiger_Footer_View {
 				$recordModel->deleteAttachment($attachmentsToUnlink);
 			}
 
+		}
+
+		// 閲覧権限のないドキュメントは添付しない
+		if(is_array($documentIds)) {
+			$documentIds = array_values(array_filter($documentIds, function ($documentId) {
+				return is_numeric($documentId) && isPermitted('Documents', 'DetailView', $documentId) === 'yes';
+			}));
 		}
 
 		// This will be used for sending mails to each individual
@@ -190,25 +206,10 @@ class Emails_MassSaveAjax_View extends Vtiger_Footer_View {
 			$date_var = date("Y-m-d H:i:s");
 			if(is_array($existingAttachments)) {
 				foreach ($existingAttachments as $index =>  $existingAttachInfo) {
-					/**
-					 * For download or send email filename should not be in encoded format (md5)
-					 * Ex: for PDF: if filename - abc_md5(abc).pdf then raw filename - abc.pdf
-					 * For Normal documents: rawFileName is not exist in the attachments info. So it fallback to normal filename
-					 */
-					$rawFileName = $existingAttachInfo['storedname'];
-					if (!$rawFileName) {
-						$rawFileName = $existingAttachInfo['attachment'];
-					}
-					$file_name = $existingAttachInfo['attachment'];
-					$path = $existingAttachInfo['path'];
-					$fileId = $existingAttachInfo['fileid'];
-
-					$oldFileName = $file_name;
-					//SEND PDF mail will not be having file id
-					if(!empty ($fileId)) {
-						$oldFileName = $existingAttachInfo['fileid'].'_'.$file_name;
-					}
-					$oldFilePath = $path.'/'.$oldFileName;
+					// storedname は暗号化された保存名のため、元のファイル名で複製する
+					$rawFileName = $existingAttachInfo['attachment'];
+					// getPermittedAttachmentInfo() で DB から引き直したパスのみを使う
+					$oldFilePath = $existingAttachInfo['filenamewithpath'];
 
 					$binFile = sanitizeUploadFileName($rawFileName, $upload_badext);
 
@@ -304,5 +305,60 @@ class Emails_MassSaveAjax_View extends Vtiger_Footer_View {
 
 	public function validateRequest(Vtiger_Request $request) {
 		$request->validateWriteAccess();
+	}
+
+	/**
+	 * 既存の添付（転送・下書き元のメールの添付）の情報を、添付IDから DB で引き直して返す。
+	 * 添付が紐づくレコードのいずれかに閲覧権限があり、実ファイルが storage 配下にある場合のみ返す。
+	 * @param mixed $attachmentId
+	 * @return array<string, mixed>|null
+	 */
+	protected function getPermittedAttachmentInfo($attachmentId): ?array {
+		global $root_directory;
+		if(!is_numeric($attachmentId) || (int)$attachmentId <= 0) {
+			return null;
+		}
+		$attachmentId = (int)$attachmentId;
+		$db = PearDatabase::getInstance();
+
+		$result = $db->pquery('SELECT name, storedname, type, path FROM vtiger_attachments WHERE attachmentsid = ?', array($attachmentId));
+		if($db->num_rows($result) == 0) {
+			return null;
+		}
+		$row = $db->fetchByAssoc($result, -1, false);
+
+		$permitted = false;
+		$relResult = $db->pquery('SELECT crmid FROM vtiger_seattachmentsrel WHERE attachmentsid = ?', array($attachmentId));
+		while($relRow = $db->fetchByAssoc($relResult, -1, false)) {
+			$crmId = $relRow['crmid'];
+			$relatedModule = getSalesEntityType($crmId);
+			if($relatedModule && isPermitted($relatedModule, 'DetailView', $crmId) === 'yes') {
+				$permitted = true;
+				break;
+			}
+		}
+		if(!$permitted) {
+			return null;
+		}
+
+		$rawFileName = decode_html($row['name']);
+		$storedName = decode_html((string)$row['storedname']);
+		$filePath = $row['path'].$attachmentId.'_'.($storedName ? $storedName : $rawFileName);
+
+		// 念のため、実ファイルが storage 配下にあることを確認する
+		$storageDir = realpath($root_directory.'storage');
+		$realFilePath = realpath($filePath);
+		if($storageDir === false || $realFilePath === false || strpos($realFilePath, $storageDir.DIRECTORY_SEPARATOR) !== 0) {
+			return null;
+		}
+
+		return array(
+			'fileid' => $attachmentId,
+			'attachment' => $rawFileName,
+			'storedname' => $storedName,
+			'type' => $row['type'],
+			'size' => filesize($realFilePath),
+			'filenamewithpath' => $realFilePath,
+		);
 	}
 }
