@@ -18,6 +18,11 @@ class Migration_Index_View extends Vtiger_View_Controller {
 	}
 
 	public function checkPermission(Vtiger_Request $request){
+		// 移行処理（DB 変更を含む）は管理者のみ実行できる
+		$currentUser = Users_Record_Model::getCurrentUserModel();
+		if (!$currentUser || !$currentUser->isAdminUser()) {
+			throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+		}
 		return true;
 	}
 
