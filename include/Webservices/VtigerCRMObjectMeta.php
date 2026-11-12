@@ -225,6 +225,14 @@ class VtigerCRMObjectMeta extends EntityMeta {
 		$idComponents = vtws_getIdComponents($webserviceId);
 		$id=$idComponents[1];
 
+		// isPermitted() は Users を無条件で許可するため、管理者以外は参照以外の操作を本人のレコードに限る
+		if($this->getTabName() == 'Users' && !is_admin($this->user) && $operation != EntityMeta::$RETRIEVE){
+			if($operation == EntityMeta::$UPDATE && (string)$id === (string)$this->user->id){
+				return true;
+			}
+			return false;
+		}
+
 		$permitted = isPermitted($this->getTabName(),$operation,$id);
 		if(strcmp($permitted,"yes")===0){
 			return true;
@@ -380,6 +388,11 @@ class VtigerCRMObjectMeta extends EntityMeta {
 		$current_language = vtws_preserveGlobal('current_language',$current_language);
 
 		$this->computeAccess();
+		// 利用者の作成・削除は管理者のみ（「全て表示／全て編集」の権限でも許可しない）
+		if($this->getTabName() == 'Users' && !is_admin($this->user)){
+			$this->hasCreateAccess = false;
+			$this->hasDeleteAccess = false;
+		}
 
 		$cv = new CustomView();
 		$module_info = $cv->getCustomViewModuleInfo($this->getTabName());

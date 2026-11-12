@@ -37,6 +37,7 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
 		$crmObject = new VtigerCRMObject($elementType, false);
 		
 		$element = DataTransform::sanitizeForInsert($element,$this->meta);
+		$element = $this->protectUserFields($element, null);
 		
 		$error = $crmObject->create($element);
 		if(!$error){
@@ -60,7 +61,7 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
 						WebServiceErrorCode::$DATABASEQUERYERROR));
 		}
 		
-		return DataTransform::filterAndSanitize($crmObject->getFields(),$this->meta);
+		return $this->hideUserSecrets(DataTransform::filterAndSanitize($crmObject->getFields(),$this->meta));
 	}
 	
 	public function retrieve($id){
@@ -76,7 +77,7 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
 							WebServiceErrorCode::$DATABASEQUERYERROR));
 		}
 		
-		return DataTransform::filterAndSanitize($crmObject->getFields(),$this->meta);
+		return $this->hideUserSecrets(DataTransform::filterAndSanitize($crmObject->getFields(),$this->meta));
 	}
 	
     public function relatedIds($id, $relatedModule, $relatedLabel, $relatedHandler=null) {
@@ -106,6 +107,7 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
 	public function update($element){
 		$ids = vtws_getIdComponents($element["id"]);
 		$element = DataTransform::sanitizeForInsert($element,$this->meta);
+		$element = $this->protectUserFields($element, $ids[1]);
 		
 		$crmObject = new VtigerCRMObject($this->tabId, true);
 		$crmObject->setObjectId($ids[1]);
@@ -125,12 +127,13 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
 							WebServiceErrorCode::$DATABASEQUERYERROR));
 		}
 		
-		return DataTransform::filterAndSanitize($crmObject->getFields(),$this->meta);
+		return $this->hideUserSecrets(DataTransform::filterAndSanitize($crmObject->getFields(),$this->meta));
 	}
 	
 	public function revise($element){
 		$ids = vtws_getIdComponents($element["id"]);
 		$element = DataTransform::sanitizeForInsert($element,$this->meta);
+		$element = $this->protectUserFields($element, $ids[1]);
 
 		$crmObject = new VtigerCRMObject($this->tabId, true);
 		$crmObject->setObjectId($ids[1]);
@@ -150,7 +153,7 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
 							WebServiceErrorCode::$DATABASEQUERYERROR));
 		}
 
-		return DataTransform::filterAndSanitize($crmObject->getFields(),$this->meta);
+		return $this->hideUserSecrets(DataTransform::filterAndSanitize($crmObject->getFields(),$this->meta));
 	}
 
 	public function delete($id){
@@ -200,10 +203,10 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
 			}
 			if(strpos(explode("FROM",$mysql_query)[0], 'vtiger_inventoryproductrel') === false){
 				// 明細行が含まれていない場合
-				$output[$row[$tableIdColumn]] = DataTransform::sanitizeDataWithColumn($row,$meta);
+				$output[$row[$tableIdColumn]] = $this->hideUserSecrets(DataTransform::sanitizeDataWithColumn($row,$meta));
 			}else{
 				// 明細行が含まれている場合
-				$output[] = DataTransform::sanitizeDataWithColumn($row,$meta);
+				$output[] = $this->hideUserSecrets(DataTransform::sanitizeDataWithColumn($row,$meta));
 			}
 		}
 		
@@ -339,5 +342,52 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
         return $fileDetails;
 	}
 	
+
+	/**
+	 * 管理者以外が利用者レコードを作成・更新する場合、権限に関わる項目を変更できないようにする。
+	 * 更新時は DB の現在値で上書きし、作成時（管理者以外は hasCreateAccess で拒否済み）は取り除く。
+	 * @param array<string, mixed> $element sanitizeForInsert 済みの値
+	 * @param int|string|null $userId 更新対象の利用者ID（作成時は null）
+	 * @return array<string, mixed>
+	 */
+	protected function protectUserFields($element, $userId) {
+		if ($this->webserviceObject->getEntityName() != 'Users' || is_admin($this->user)) {
+			return $element;
+		}
+		$protectedFields = array('user_name', 'is_admin', 'status', 'is_owner', 'roleid', 'user_password', 'confirm_password', 'accesskey');
+		foreach ($protectedFields as $fieldName) {
+			unset($element[$fieldName]);
+		}
+		if ($userId !== null) {
+			$result = $this->pearDB->pquery('SELECT vtiger_users.user_name, vtiger_users.is_admin, vtiger_users.status, vtiger_users.is_owner, vtiger_user2role.roleid
+				FROM vtiger_users LEFT JOIN vtiger_user2role ON vtiger_user2role.userid = vtiger_users.id WHERE vtiger_users.id = ?', array($userId));
+			if ($this->pearDB->num_rows($result) > 0) {
+				$row = $this->pearDB->fetchByAssoc($result, -1, false);
+				foreach (array('user_name', 'is_admin', 'status', 'is_owner', 'roleid') as $fieldName) {
+					$element[$fieldName] = $row[$fieldName];
+				}
+			}
+		}
+		return $element;
+	}
+
+	/**
+	 * 管理者以外が他人の利用者レコードを取得した場合、アクセスキーとパスワードを返さない
+	 * @param array<string, mixed> $row
+	 * @return array<string, mixed>
+	 */
+	protected function hideUserSecrets($row) {
+		if ($this->webserviceObject->getEntityName() != 'Users' || !is_array($row) || is_admin($this->user)) {
+			return $row;
+		}
+		$ids = isset($row['id']) ? vtws_getIdComponents($row['id']) : array();
+		if (isset($ids[1]) && (string)$ids[1] === (string)$this->user->id) {
+			return $row;
+		}
+		foreach (array('accesskey', 'user_password', 'confirm_password', 'crypt_type', 'user_hash') as $fieldName) {
+			unset($row[$fieldName]);
+		}
+		return $row;
+	}
 }
 ?>
