@@ -35,5 +35,8 @@ RedirectMatch 404 /\.git
 </IfModule>
 
 # Force all requests to go to public directory (except public itself)
-RewriteCond %{REQUEST_URI} !public/
+# 除外判定は「このディレクトリ直下の public/ で始まるか」で行う。
+# REQUEST_URI の部分一致だと、/modules/xxx.php/public/ のように PATH_INFO に public/ を含めるだけで
+# 書き換えを迂回でき、public 外の PHP を直接実行できてしまう。
+RewriteRule ^public/ - [L]
 RewriteRule ^(.*)$ public/$1 [L,QSA]
