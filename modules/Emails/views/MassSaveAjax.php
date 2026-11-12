@@ -54,6 +54,10 @@ class Emails_MassSaveAjax_View extends Vtiger_Footer_View {
 		$recordId = $request->get('record');
 
 		if(!empty($recordId)) {
+			// 既存メール（下書き）の編集は、そのメールの編集権限がある場合のみ
+			if(!is_numeric($recordId) || getSalesEntityType($recordId) !== $moduleName || isPermitted($moduleName, 'EditView', $recordId) !== 'yes') {
+				throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+			}
 			$recordModel = Vtiger_Record_Model::getInstanceById($recordId,$moduleName);
 			$recordModel->set('mode', 'edit');
 		}else{
@@ -64,8 +68,9 @@ class Emails_MassSaveAjax_View extends Vtiger_Footer_View {
 		$parentEmailId = $request->get('parent_id',null);
 		$attachmentsWithParentEmail = array();
 		if(!empty($parentEmailId) && !empty ($recordId)) {
-			$parentEmailModel = Vtiger_Record_Model::getInstanceById($parentEmailId);
-			$attachmentsWithParentEmail = $parentEmailModel->getAttachmentDetails();
+			// 下書きの編集では、編集中のメール自身の添付を基準に、外された添付を削除する
+			// （parent_id に他のメールを指定して、その添付を削除させない）
+			$attachmentsWithParentEmail = $recordModel->getAttachmentDetails();
 		}
 		$existingAttachments = $request->get('attachments',array());
 		if(empty($recordId)) {
@@ -327,17 +332,7 @@ class Emails_MassSaveAjax_View extends Vtiger_Footer_View {
 		}
 		$row = $db->fetchByAssoc($result, -1, false);
 
-		$permitted = false;
-		$relResult = $db->pquery('SELECT crmid FROM vtiger_seattachmentsrel WHERE attachmentsid = ?', array($attachmentId));
-		while($relRow = $db->fetchByAssoc($relResult, -1, false)) {
-			$crmId = $relRow['crmid'];
-			$relatedModule = getSalesEntityType($crmId);
-			if($relatedModule && isPermitted($relatedModule, 'DetailView', $crmId) === 'yes') {
-				$permitted = true;
-				break;
-			}
-		}
-		if(!$permitted) {
+		if(!Emails_Record_Model::isAttachmentAccessible($attachmentId)) {
 			return null;
 		}
 

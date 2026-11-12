@@ -845,4 +845,22 @@ class Emails_Record_Model extends Vtiger_Record_Model {
 		}
 		return false;
 	}
+
+	/**
+	 * 添付ファイルが、現在の利用者が閲覧できるレコードに紐づいているかを返す
+	 * @param int $attachmentId
+	 * @return bool
+	 */
+	public static function isAttachmentAccessible($attachmentId) {
+		$db = PearDatabase::getInstance();
+		$result = $db->pquery('SELECT crmid FROM vtiger_seattachmentsrel WHERE attachmentsid = ?', array((int)$attachmentId));
+		while ($row = $db->fetchByAssoc($result, -1, false)) {
+			$crmId = $row['crmid'];
+			$relatedModule = getSalesEntityType($crmId);
+			if ($relatedModule && isPermitted($relatedModule, 'DetailView', $crmId) === 'yes') {
+				return true;
+			}
+		}
+		return false;
+	}
 }

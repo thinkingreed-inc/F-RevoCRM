@@ -25,6 +25,10 @@ class Emails_DownloadFile_Action extends Vtiger_Action_Controller {
 
         $attachmentId = $request->get('attachment_id');
         $name = $request->get('name');
+        // 閲覧できるレコードに紐づく添付のみダウンロードできる
+        if (!is_numeric($attachmentId) || !Emails_Record_Model::isAttachmentAccessible((int)$attachmentId)) {
+            throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+        }
         $query = "SELECT * FROM vtiger_attachments WHERE attachmentsid = ? AND name = ?" ;
         $result = $db->pquery($query, array($attachmentId, $name));
 
