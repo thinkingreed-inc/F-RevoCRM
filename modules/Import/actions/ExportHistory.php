@@ -10,23 +10,67 @@
 
 class Import_ExportHistory_Action extends Vtiger_Action_Controller {
 
+    /**
+     * インポート履歴の所有者・対象モジュールの権限を確認する
+     * @param Vtiger_Request $request
+     * @return bool
+     * @throws AppException
+     */
+    public function checkPermission(Vtiger_Request $request) {
+        $importInfo = $this->getImportQueueInfo($request->get('importid'));
+        if ($importInfo === null) {
+            throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+        }
+        $currentUser = Users_Record_Model::getCurrentUserModel();
+        if (!$currentUser->isAdminUser() && (int)$importInfo['userid'] !== (int)$currentUser->getId()) {
+            throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+        }
+        $moduleName = getTabname($importInfo['tabid']);
+        if (!$moduleName || !Users_Privileges_Model::isPermitted($moduleName, 'DetailView')) {
+            throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+        }
+        return true;
+    }
+
+    /**
+     * importid に対応する vtiger_import_queue の行を返す。存在しない・不正な値なら null
+     * @param mixed $importId
+     * @return array{userid: int, tabid: int}|null
+     */
+    protected function getImportQueueInfo($importId): ?array {
+        if (!is_numeric($importId) || (int)$importId <= 0 || (string)(int)$importId !== (string)$importId) {
+            return null;
+        }
+        $db = PearDatabase::getInstance();
+        $result = $db->pquery('SELECT userid, tabid FROM vtiger_import_queue WHERE importid = ?', array((int)$importId));
+        if (!$result || $db->num_rows($result) == 0) {
+            return null;
+        }
+        return array(
+            'userid' => (int)$db->query_result($result, 0, 'userid'),
+            'tabid' => (int)$db->query_result($result, 0, 'tabid'),
+        );
+    }
+
     public function process(Vtiger_Request $request) {
         $db = PearDatabase::getInstance();        
         $obj = new Vtiger_ExportData_Action();
 
-        $current_user = Users_Record_Model::getCurrentUserModel();
-        $importid = $request->get('importid');
-        $userid = $request->get('userid');
-        if ($current_user->isAdminUser()) {
-			$importUser = Users_Record_Model::getInstanceById($userid, 'Users');
-        } else {
-            $importUser = $current_user;
+        // テーブル名に埋め込む値は、checkPermission() で検証済みの vtiger_import_queue の値のみを使う
+        $importInfo = $this->getImportQueueInfo($request->get('importid'));
+        if ($importInfo === null) {
+            throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
         }
+        $importid = (int)$request->get('importid');
+        $importUser = Users_Record_Model::getInstanceById($importInfo['userid'], 'Users');
 
-        $moduleName = Import_Queue_Action::getModulenameByImportid($importid);
+        $moduleName = getTabname($importInfo['tabid']);
         $request->set('source_module',$moduleName);
 
         $tableName = Import_Utils_Helper::getDbTableName($importUser,$importid);
+        if (!Vtiger_Utils::CheckTable($tableName)) {
+            throw new AppException(vtranslate('LBL_RECORD_NOT_FOUND'));
+        }
         $query = "select * from $tableName";
 		$result = $db->pquery($query, array());
         $entries = array();
