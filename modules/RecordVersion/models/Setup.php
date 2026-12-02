@@ -174,6 +174,9 @@ class RecordVersion_Setup_Model
         $field->presence = 2;
         $field->masseditable = 0;
         $field->quickcreate = 1;
+        // 保存する前にブロック（とそのモジュール）を持たせておく。保存の最初に項目のモジュールを見る vtlib
+        //（手を入れた環境など）でも、「Attempt to read property "module" on null」の警告を出さないため
+        $field->block = $firstBlock;
         $firstBlock->addField($field);
 
         RecordVersion_Config_Model::clearCache();

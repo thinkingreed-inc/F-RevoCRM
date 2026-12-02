@@ -99,6 +99,45 @@ final class SetupTest extends RecordVersionTestCase
         $this->assertContains(self::MODULE, $modules);
     }
 
+    public function test_版項目を新しく追加するときにPHPの警告を出さない(): void
+    {
+        // 「版」項目がまだ無い、対象にできるモジュール
+        $moduleName = '';
+        foreach (RecordVersion_Setup_Model::getSupportedModules() as $tabId => $name) {
+            if (RecordVersion_Config_Model::getVersionFieldId($tabId) === 0) {
+                $moduleName = $name;
+                break;
+            }
+        }
+        if ($moduleName === '') {
+            self::markTestSkipped('「版」項目がまだ無いモジュールがテスト用DBに無いため飛ばします');
+        }
+        $tabId = (int) getTabid($moduleName);
+        $warnings = [];
+        // 項目の行などの追加はロールバックで戻す（列は vtiger_crmentity.version にあるので、DB の形は変えない）
+        $this->db->query('START TRANSACTION');
+        set_error_handler(function (int $level, string $message, string $file, int $line) use (&$warnings): bool {
+            // mysqli の「インデックスを使っていない」の通知は本家のほかの SQL でも出るため数えない
+            if (!str_contains($message, 'No index used') && !str_contains($message, 'Bad index')) {
+                $warnings[] = "{$message} ({$file}:{$line})";
+            }
+            return true;
+        }, E_WARNING | E_NOTICE | E_USER_WARNING | E_USER_NOTICE);
+        try {
+            RecordVersion_Setup_Model::ensureVersionField($moduleName);
+            $fieldId = RecordVersion_Config_Model::getVersionFieldId($tabId);
+            $block = (int) $this->scalar('SELECT block FROM vtiger_field WHERE fieldid = ?', [$fieldId]);
+            $firstBlock = (int) $this->scalar('SELECT blockid FROM vtiger_blocks WHERE tabid = ? ORDER BY sequence LIMIT 1', [$tabId]);
+        } finally {
+            restore_error_handler();
+            $this->db->query('ROLLBACK');
+            RecordVersion_Config_Model::clearCache();
+        }
+        $this->assertSame([], $warnings, '「版」項目を追加するときに PHP の警告を出さない');
+        $this->assertGreaterThan(0, $fieldId, "{$moduleName} に「版」項目を追加する");
+        $this->assertSame($firstBlock, $block, "{$moduleName} の最初のブロックに置く");
+    }
+
     private function linkCount(): int
     {
         return (int) $this->scalar(
