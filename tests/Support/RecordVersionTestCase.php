@@ -88,6 +88,8 @@ abstract class RecordVersionTestCase extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // 別のプロセスで動かすテストでは setUpBeforeClass() が親のプロセスでしか動かないため、ここでも読み込む（2 回目以降は何もしない）
+        self::bootFrevoCrm();
         $this->db = PearDatabase::getInstance();
         $this->loginAs(self::ADMIN_USER_ID);
         $this->tabId = (int) getTabid(self::MODULE);

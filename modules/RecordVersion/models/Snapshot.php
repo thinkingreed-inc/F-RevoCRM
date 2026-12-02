@@ -370,6 +370,52 @@ class RecordVersion_Snapshot_Model
         }
         $label = RecordVersion_Util_Helper::toStr(decode_html(RecordVersion_Util_Helper::toStr($rows[0]['label'] ?? '')));
         $relatedModule = RecordVersion_Util_Helper::toStr($rows[0]['related_module'] ?? '');
+        $records = self::withCurrentModule($record->getModuleName(), function () use ($record, $relatedModule, $label): ?array {
+            return self::readRelatedRecords($record, $relatedModule, $label);
+        });
+        if ($records === null) {
+            return null;
+        }
+
+        return [
+            'relation_id' => $relationId,
+            'label' => $label,
+            'related_module' => $relatedModule,
+            'records' => $records,
+        ];
+    }
+
+    /**
+     * 関連の一覧を作る間だけ、リクエストのモジュール（global $currentModule）をレコードのモジュールにする
+     *
+     * 本家の関連の一覧（CRMEntity::get_dependents_list()・get_related_list() など）は、関連タブの画面から
+     * 呼ばれる前提で、$currentModule のモジュールのクラスを読み込む。画面の「改版」では $currentModule が
+     * RecordVersion になり、そのクラスのファイルが無いため、処理が止まってしまう。
+     *
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    private static function withCurrentModule(string $moduleName, callable $callback): mixed
+    {
+        global $currentModule;
+        $savedModule = $currentModule;
+        // global で宣言した変数への代入は $GLOBALS['currentModule'] にも反映される
+        $currentModule = $moduleName;
+        try {
+            return $callback();
+        } finally {
+            $currentModule = $savedModule;
+        }
+    }
+
+    /**
+     * 関連のレコードをすべて読む（関連が今は無ければ null）
+     *
+     * @return array<int, array<string, mixed>>|null
+     */
+    private static function readRelatedRecords(Vtiger_Record_Model $record, string $relatedModule, string $label): ?array
+    {
         $relationListView = Vtiger_RelationListView_Model::getInstance($record, $relatedModule, $label);
         if (!$relationListView || !$relationListView->getRelationModel()) {
             return null;
@@ -396,12 +442,7 @@ class RecordVersion_Snapshot_Model
             $page++;
         } while (RecordVersion_Util_Helper::isTruthy($pagingModel->get('nextPageExists')));
 
-        return [
-            'relation_id' => $relationId,
-            'label' => $label,
-            'related_module' => $relatedModule,
-            'records' => array_values(array_filter($records)),
-        ];
+        return array_values(array_filter($records));
     }
 
     /**
