@@ -18,6 +18,7 @@ $languageStrings = [
     'LBL_REASON_REQUIRED' => 'Please enter the reason for revision.',
     'LBL_REASON_TOO_LONG' => 'The reason for revision must be 1,000 characters or less.',
     'LBL_ALREADY_REVISED' => 'Another user has revised this record. Please reload the page.',
+    'LBL_RECORD_LOCKED' => 'The record cannot be revised because another process is revising or updating it. Please try again later.',
     'LBL_NOT_TARGET_MODULE' => 'This module is not under version management.',
     'LBL_REVISE_FAILED' => 'The record could not be revised. Please try again.',
     'LBL_TOO_MANY_RELATED_RECORDS' => 'The record cannot be revised because it has too many related records.',

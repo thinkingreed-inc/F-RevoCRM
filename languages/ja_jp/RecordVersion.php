@@ -18,6 +18,7 @@ $languageStrings = [
     'LBL_REASON_REQUIRED' => '改版理由を入力してください',
     'LBL_REASON_TOO_LONG' => '改版理由は 1,000 文字以内で入力してください',
     'LBL_ALREADY_REVISED' => 'ほかの利用者が改版しました。画面を開き直してください',
+    'LBL_RECORD_LOCKED' => 'ほかの処理がこのレコードを改版・更新しているため改版できません。しばらくしてからもう一度お試しください',
     'LBL_NOT_TARGET_MODULE' => 'このモジュールは版管理の対象ではありません',
     'LBL_REVISE_FAILED' => '改版できませんでした。もう一度お試しください',
     'LBL_TOO_MANY_RELATED_RECORDS' => '関連するレコードが多すぎるため改版できません',

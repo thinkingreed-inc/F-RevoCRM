@@ -26,6 +26,15 @@ class RecordVersion_Revision_Model
     /** @var int|null 過去の版の JSON の大きさの上限（バイト）。null なら DB の設定から決める。テストで小さくするために使う */
     public static ?int $maxSnapshotBytes = null;
 
+    /** 行ロックが取れなかったときの MySQL のエラー番号（ロック待ちの時間切れ・デッドロック） */
+    private const LOCK_ERROR_CODES = [1205, 1213];
+
+    /** 改版のトランザクションを開いているか */
+    private static bool $transactionOpen = false;
+
+    /** 処理が止まったときにトランザクションを閉じる関数を登録したか */
+    private static bool $shutdownRegistered = false;
+
     /**
      * @param int $recordId 改版するレコード
      * @param string $reason 改版理由（必須、1,000 文字まで）
@@ -91,15 +100,20 @@ class RecordVersion_Revision_Model
     private static function saveRevision(int $recordId, string $moduleName, string $reason, int $userId, ?int $expectedVersionNo): array
     {
         $db = PearDatabase::getInstance();
-        // PearDatabase::startTransaction() は何もしない（AUTOCOMMIT のまま）ため、ADOdb のトランザクションを直接使う
-        $db->database->StartTrans();
+        self::beginTransaction();
         try {
             // 行ロックをかけて、ほかの改版と同時に進まないようにする（同じ利用者の別の画面・ボタンの 2 度押しも含む）
-            $rows = RecordVersion_Util_Helper::fetchRawRows($db->pquery(
+            $lockResult = $db->pquery(
                 'SELECT ' . RecordVersion_Config_Model::FIELD_COLUMN . ' AS version_no, createdtime FROM ' . RecordVersion_Config_Model::FIELD_TABLE
                 . ' WHERE crmid = ? AND deleted = 0 FOR UPDATE',
                 [$recordId]
-            ));
+            );
+            if ($lockResult === false) {
+                // 行ロックが取れない（ほかの処理がロックしたまま）ときは、レコードが無いのとは分けて伝える
+                $errorNo = RecordVersion_Util_Helper::toInt($db->database->ErrorNo());
+                return self::rollback(in_array($errorNo, self::LOCK_ERROR_CODES, true) ? 'LBL_RECORD_LOCKED' : 'LBL_REVISE_FAILED');
+            }
+            $rows = RecordVersion_Util_Helper::fetchRawRows($lockResult);
             if (empty($rows)) {
                 return self::rollback('LBL_RECORD_NOT_FOUND');
             }
@@ -134,6 +148,7 @@ class RecordVersion_Revision_Model
             if ($db->database->HasFailedTrans()) {
                 return self::rollback('LBL_REVISE_FAILED');
             }
+            self::$transactionOpen = false;
             if (!$db->database->CompleteTrans()) {
                 return self::failure('LBL_REVISE_FAILED');
             }
@@ -144,8 +159,45 @@ class RecordVersion_Revision_Model
                 return self::rollback('LBL_TOO_MANY_RELATED_RECORDS');
             }
             return self::rollback('LBL_REVISE_FAILED');
+        } finally {
+            // どの道を通っても、開いたままのトランザクションを残さない
+            self::rollbackOpenTransaction();
         }
         return ['success' => true, 'message' => '', 'version_no' => $newVersionNo];
+    }
+
+    /**
+     * 改版のトランザクションを開く
+     *
+     * PearDatabase::startTransaction() は何もしない（AUTOCOMMIT のまま）ため、ADOdb のトランザクションを直接使う。
+     * 処理が途中で止まった（die()・exit・Fatal error。catch・finally は動かない）ときにも閉じるよう、
+     * 終了時に動く関数を登録する。DB の接続が持続的接続のときは、閉じないとトランザクションと行ロックが
+     * 接続に残り、以後の改版が止まるため。
+     */
+    private static function beginTransaction(): void
+    {
+        if (!self::$shutdownRegistered) {
+            register_shutdown_function([self::class, 'rollbackOpenTransaction']);
+            self::$shutdownRegistered = true;
+        }
+        PearDatabase::getInstance()->database->StartTrans();
+        self::$transactionOpen = true;
+    }
+
+    /**
+     * 開いたままの改版のトランザクションがあれば、ロールバックして閉じる（開いていなければ何もしない）
+     *
+     * 処理が止まったときに PHP から呼ばれるため public にしている。
+     */
+    public static function rollbackOpenTransaction(): void
+    {
+        if (!self::$transactionOpen) {
+            return;
+        }
+        self::$transactionOpen = false;
+        $db = PearDatabase::getInstance();
+        $db->database->FailTrans();
+        $db->database->CompleteTrans();
     }
 
     /**
@@ -260,9 +312,7 @@ class RecordVersion_Revision_Model
      */
     private static function rollback(string $messageKey): array
     {
-        $db = PearDatabase::getInstance();
-        $db->database->FailTrans();
-        $db->database->CompleteTrans();
+        self::rollbackOpenTransaction();
         return self::failure($messageKey);
     }
 
