@@ -117,19 +117,19 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 		$compliance = null;
 		if (!empty($row['document_category'])) {
 			$compliance = array(
-				'document_category' => $row['document_category'],
-				'preservation_type' => $row['preservation_type'],
-				'file_hash_algorithm' => $row['file_hash_algorithm'],
+				'document_category' => $this->decodeValue($row['document_category']),
+				'preservation_type' => $this->decodeValue($row['preservation_type']),
+				'file_hash_algorithm' => $this->decodeValue($row['file_hash_algorithm']),
 				'file_hash' => $row['file_hash'],
 				'scan_resolution_dpi' => $row['scan_resolution_dpi'] !== null ? (int) $row['scan_resolution_dpi'] : null,
-				'scan_color_type' => $row['scan_color_type'],
-				'original_paper_size' => $row['original_paper_size'],
+				'scan_color_type' => $this->decodeValue($row['scan_color_type']),
+				'original_paper_size' => $this->decodeValue($row['original_paper_size']),
 				'scanned_by' => $row['scanned_by'] !== null ? (int) $row['scanned_by'] : null,
 				'scanned_at' => $row['scanned_at'],
 				'receipt_date' => $row['receipt_date'],
 				'input_deadline' => $row['input_deadline'],
-				'input_deadline_status' => $row['input_deadline_status'],
-				'compliance_status' => $row['compliance_status'],
+				'input_deadline_status' => $this->decodeValue($row['input_deadline_status']),
+				'compliance_status' => $this->decodeValue($row['compliance_status']),
 				'compliance_checked_at' => $row['compliance_checked_at'],
 				// 不適合理由は翻訳キーで保存されているため、表示用に翻訳する
 				'compliance_notes' => Documents_ComplianceChecker::translateNotes(
@@ -148,6 +148,8 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 				// 適合チェック備考は翻訳キーで保存されているため、表示用に翻訳する
 				if ($fieldName === 'compliance_notes' && !empty($value)) {
 					$value = Documents_ComplianceChecker::translateNotes(decode_html($value), false);
+				} else {
+					$value = $this->decodeValue($value);
 				}
 				$dynamicFields[$fieldName] = $value;
 
@@ -363,5 +365,14 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 			$currentId = (int) $row['parent_folderid'];
 		}
 		return $path;
+	}
+
+	/**
+	 * HTML の表記（&amp; など）になった文字列を元の文字に戻す。文字列以外はそのまま返す
+	 * @param mixed $value
+	 * @return mixed
+	 */
+	private function decodeValue($value) {
+		return is_string($value) ? decode_html($value) : $value;
 	}
 }

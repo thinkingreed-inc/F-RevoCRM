@@ -243,11 +243,12 @@ class Calendar_GetRecord_Api extends Vtiger_GetRecord_Api {
 
         // フロントは ID と表示名を ";" で分割して index 同士で突き合わせるため、
         // 同じ順序・同じ個数で組み立てる。名前中の ";" は全角にして区切りとの衝突を避ける
+        // 名前は HTML の表記（&times; など）が残っているため、全角に置き換える前に戻す
         $ids = [];
         $names = [];
         foreach ($contacts as $contact) {
             $ids[] = $contact['id'];
-            $names[] = str_replace(';', '；', (string)$contact['name']);
+            $names[] = str_replace(';', '；', decode_html((string)$contact['name']));
         }
 
         $decodedData['contact_id'] = implode(';', $ids);
