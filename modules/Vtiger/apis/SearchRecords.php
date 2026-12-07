@@ -329,7 +329,7 @@ class Vtiger_SearchRecords_Api extends Vtiger_Api_Controller {
                 if ($fieldType === 'owner') {
                     // 担当者フィールド
                     if (!empty($rawValue)) {
-                        $displayValue = Vtiger_Util_Helper::getOwnerName($rawValue);
+                        $displayValue = decode_html((string)Vtiger_Util_Helper::getOwnerName($rawValue));
                     }
                 } elseif (in_array($fieldType, array('picklist', 'multipicklist'))) {
                     // ピックリスト - ラベルを取得
@@ -431,14 +431,14 @@ class Vtiger_SearchRecords_Api extends Vtiger_Api_Controller {
         foreach ($users as $userId => $userModel) {
             $options['users'][] = array(
                 'value' => $userId,
-                'label' => $userModel->getName()
+                'label' => decode_html((string)$userModel->getName())
             );
         }
 
         foreach ($groups as $groupId => $groupModel) {
             $options['groups'][] = array(
                 'value' => $groupId,
-                'label' => $groupModel->getName()
+                'label' => decode_html((string)$groupModel->getName())
             );
         }
 

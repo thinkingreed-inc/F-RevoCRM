@@ -260,12 +260,18 @@ class Vtiger_GetFields_Api extends Vtiger_Api_Controller {
                 $defaultValue = $fieldModel->get('fieldvalue');
             }
             if ($defaultValue !== null && $defaultValue !== '') {
-                $fieldInfo['defaultValue'] = $defaultValue;
+                $fieldInfo['defaultValue'] = is_string($defaultValue) ? decode_html($defaultValue) : $defaultValue;
             }
 
             // バリデーション情報
             $fieldInfoDetails = $fieldModel->getFieldInfo();
             if (!empty($fieldInfoDetails)) {
+                if ($this->isOwnerField($fieldModel) && isset($fieldInfoDetails['picklistvalues']) && is_array($fieldInfoDetails['picklistvalues'])) {
+                    $fieldInfoDetails['picklistvalues'] = $this->decodeHtmlValues($fieldInfoDetails['picklistvalues']);
+                }
+                if (isset($fieldInfoDetails['currencyList']) && is_array($fieldInfoDetails['currencyList'])) {
+                    $fieldInfoDetails['currencyList'] = $this->decodeHtmlValues($fieldInfoDetails['currencyList']);
+                }
                 $fieldInfo['fieldinfo'] = $fieldInfoDetails;
             }
             if (method_exists($fieldModel, 'isJoditEditor') && $fieldModel->isJoditEditor()) {
@@ -361,6 +367,34 @@ class Vtiger_GetFields_Api extends Vtiger_Api_Controller {
             error_log("Field formatting error for {$fieldModel->getFieldName()}: " . $e->getMessage());
             return null;
         }
+    }
+
+    /**
+     * 担当（ユーザー・グループ）を選ぶ項目か
+     * @param Vtiger_Field_Model $fieldModel
+     */
+    private function isOwnerField($fieldModel): bool {
+        $fieldDataType = $fieldModel->getFieldDataType();
+        return $fieldDataType === 'owner' || $fieldDataType === 'ownergroup' || $fieldModel->get('uitype') == '52';
+    }
+
+    /**
+     * HTML の表記（&times; など）になった値を元の文字に戻す
+     * @param array<mixed> $values
+     * @return array<mixed>
+     */
+    private function decodeHtmlValues(array $values): array {
+        $decoded = array();
+        foreach ($values as $key => $value) {
+            if (is_array($value)) {
+                $decoded[$key] = $this->decodeHtmlValues($value);
+            } elseif (is_string($value)) {
+                $decoded[$key] = decode_html($value);
+            } else {
+                $decoded[$key] = $value;
+            }
+        }
+        return $decoded;
     }
 
     /**

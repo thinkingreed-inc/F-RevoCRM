@@ -173,12 +173,12 @@ class Calendar_GetActivities_Api extends Vtiger_Api_Controller {
     private function formatActivity($activityModel) {
         try {
             $activityId = $activityModel->getId();
-            $activityType = $activityModel->get('activitytype');
+            $activityType = decode_html((string)$activityModel->get('activitytype'));
             $subject = $activityModel->get('subject');
             // Status can be in different fields depending on which Module's getCalendarActivities is used:
             // - Accounts_Module_Model uses 'status' (from CASE WHEN in SQL)
             // - Vtiger_Module_Model uses 'eventstatus' or 'taskstatus' directly from vtiger_activity
-            $status = $activityModel->get('status') ?: $activityModel->get('eventstatus') ?: $activityModel->get('taskstatus') ?: '';
+            $status = decode_html((string)($activityModel->get('status') ?: $activityModel->get('eventstatus') ?: $activityModel->get('taskstatus') ?: ''));
             $dateStart = $activityModel->get('date_start');
             $timeStart = $activityModel->get('time_start');
             $dueDate = $activityModel->get('due_date');
@@ -192,7 +192,7 @@ class Calendar_GetActivities_Api extends Vtiger_Api_Controller {
                 $ownerName = getOwnerName($smownerId);
                 $assignedTo = array(
                     'id' => $smownerId,
-                    'name' => $ownerName
+                    'name' => decode_html((string)$ownerName)
                 );
             }
 
@@ -229,7 +229,7 @@ class Calendar_GetActivities_Api extends Vtiger_Api_Controller {
             // Add priority if available
             $priority = $activityModel->get('taskpriority');
             if (!empty($priority)) {
-                $activityData['priority'] = $priority;
+                $activityData['priority'] = decode_html($priority);
             }
 
             // Add location if available (for Events)
