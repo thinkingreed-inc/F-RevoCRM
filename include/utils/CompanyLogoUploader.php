@@ -65,7 +65,8 @@ class CompanyLogoUploader
     {
         global $root_directory;
         $uploadDir = rtrim(is_string($root_directory) ? $root_directory : '', '/') . '/' . self::LOGO_DIR;
-        $destination = $uploadDir . basename($fileName);
+        // basename() は PHP 7 以前ではロケール（Apache の既定は C）によって先頭のマルチバイト文字を落とすため使わない
+        $destination = $uploadDir . (string) preg_replace('/^.*[\/\\\\]/su', '', $fileName);
         if (!move_uploaded_file($file['tmp_name'], $destination)) {
             return false;
         }
