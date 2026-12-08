@@ -174,7 +174,8 @@ jQuery.Class("Vtiger_Jodit_Js", {
                 removeEmptyElements: false,
                 fillEmptyParagraph: false,
                 replaceNBSP: false,
-                removeOnError: false,
+                // 保存値に仕込まれた onerror 等を残さない（初期値は渡す前に _sanitizeHtml でも無害化する）
+                removeOnError: true,
                 useIframeResizer: false,
                 allowTags: false
             },
@@ -246,6 +247,14 @@ jQuery.Class("Vtiger_Jodit_Js", {
                 // textarea の初期値を body innerHTML だけに差し替え
                 element.val(initialBody);
             }
+        }
+        // Jodit は textarea の値を自分の画面の DOM に入れるため、保存値にイベントハンドラ属性
+        // （onerror 等）やスクリプトがあると、編集画面を開いただけで実行される。
+        // removeOnError はこの初期値の読み込みには効かないため、渡す前に無害化する
+        var sanitizedBody = Vtiger_Jodit_Js._sanitizeHtml(initialBody);
+        if (sanitizedBody !== initialBody) {
+            initialBody = sanitizedBody;
+            element.val(initialBody);
         }
 
         // Jodit wysiwyg最低高さを保証するスタイルを注入（1回のみ）
@@ -493,14 +502,16 @@ jQuery.Class("Vtiger_Jodit_Js", {
                 if (useExtractRestore) {
                     var extracted = Vtiger_Jodit_Js._extractParts(html);
                     if (extracted && extracted.parts) {
+                        var bodyInner = Vtiger_Jodit_Js._sanitizeHtml(extracted.bodyInner);
                         this.stashedParts = extracted.parts;
-                        this.jodit.value = extracted.bodyInner;
-                        this.lastKnownEditorValue = extracted.bodyInner;
-                        this.lastKnownData = Vtiger_Jodit_Js._restoreParts(extracted.bodyInner, extracted.parts);
+                        this.jodit.value = bodyInner;
+                        this.lastKnownEditorValue = bodyInner;
+                        this.lastKnownData = Vtiger_Jodit_Js._restoreParts(bodyInner, extracted.parts);
                         this.hasUserEdited = false;
                         return;
                     }
                 }
+                html = Vtiger_Jodit_Js._sanitizeHtml(html);
                 this.jodit.value = html;
                 this.lastKnownEditorValue = html;
                 this.lastKnownData = html;
@@ -519,7 +530,7 @@ jQuery.Class("Vtiger_Jodit_Js", {
              */
             insertHtml: function (html) {
                 this.hasUserEdited = true;
-                this.jodit.selection.insertHTML(html);
+                this.jodit.selection.insertHTML(Vtiger_Jodit_Js._sanitizeHtml(html));
             },
 
             restoreLastKnownContentIfNeeded: function () {
@@ -676,6 +687,31 @@ jQuery.Class("Vtiger_Jodit_Js", {
  *     - DOMParser による安全なパース（正規表現ではない）
  *     - DOCTYPE のみ DOMParser では消えるため入力文字列冒頭から別途抽出
  *-------------------------------------------------------------------------------------*/
+
+/**
+ * エディタへ入れる HTML を無害化する（イベントハンドラ属性・スクリプト・javascript: の URL を除く）。
+ *
+ * 受信メールの返信・転送、メール取り込み・REST で保存された値など、サーバーで無害化されていない
+ * HTML もエディタに入るため、Jodit に渡す前に DOMPurify を通す。
+ * メールテンプレートで使う <style>・条件付きコメント（<!--[if mso]>）・差し込みタグ（$...$）・
+ * リンクの target は残す。
+ *
+ * @param {string} html
+ * @returns {string}
+ */
+Vtiger_Jodit_Js._sanitizeHtml = function (html) {
+    if (typeof html !== 'string' || html === '') {
+        return (typeof html === 'string') ? html : '';
+    }
+    if (typeof DOMPurify === 'undefined' || typeof DOMPurify.sanitize !== 'function') {
+        return html;
+    }
+    return DOMPurify.sanitize(html, {
+        ADD_TAGS: ['style', '#comment'],
+        ADD_ATTR: ['target'],
+        FORCE_BODY: true
+    });
+};
 
 /**
  * 入力HTMLから外皮4点（DOCTYPE / html属性 / head全体 / body属性）を抽出する。
