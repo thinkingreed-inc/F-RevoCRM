@@ -844,6 +844,11 @@ class Emails_Record_Model extends Vtiger_Record_Model {
 
 	/**
 	 * 添付ファイルが、現在の利用者が閲覧できるレコードに紐づいているかを返す
+	 *
+	 * ドキュメントのファイルは、標準の権限（isPermitted）に加えてフォルダの参照権限も要る。
+	 * isPermitted はフォルダ権限を見ないため、ここで確かめないと参照できないフォルダのファイルを
+	 * メールの添付経路（ダウンロード・送信時の複製）から取得できてしまう。
+	 *
 	 * @param int $attachmentId
 	 * @return bool
 	 */
@@ -853,9 +858,16 @@ class Emails_Record_Model extends Vtiger_Record_Model {
 		while ($row = $db->fetchByAssoc($result, -1, false)) {
 			$crmId = $row['crmid'];
 			$relatedModule = getSalesEntityType($crmId);
-			if ($relatedModule && isPermitted($relatedModule, 'DetailView', $crmId) === 'yes') {
-				return true;
+			if (!$relatedModule || isPermitted($relatedModule, 'DetailView', $crmId) !== 'yes') {
+				continue;
 			}
+			if ($relatedModule === 'Documents') {
+				require_once 'modules/Documents/utils/FolderPermission.php';
+				if (!Documents_FolderPermission::canAccessDocument($crmId)) {
+					continue;
+				}
+			}
+			return true;
 		}
 		return false;
 	}
