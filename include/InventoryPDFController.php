@@ -741,7 +741,9 @@ class Vtiger_InventoryPDFController {
 			$block = $blocktemplate;
 			$product = self::getPDFDisplayValue($product, $cnt);
 			if (!empty($product["displayname{$cnt}"])) {
-				$product["productName{$cnt}"] = $product["displayname{$cnt}"];
+				// 表示名称は保存時に無害化した HTML（vtlib_purify）で、取得時にさらに HTML エンコードされている。
+				// 1 段戻して、詳細画面と同じ表示にする
+				$product["productName{$cnt}"] = decode_html($product["displayname{$cnt}"]);
 			}
 			foreach($product as $name => $value) {
 				if(is_array($value)) {

@@ -129,7 +129,7 @@
 				{if $DISPLAYNAME_EDITABLE}
 					<div><br>
 						<label class="lineItemDisplayNameLabel">{vtranslate('LBL_DISPLAY_NAME',$MODULE)}</label>
-						<input type="text" id="{$displayname}" name="{$displayname}" class="lineItemDisplayNameBox form-control" style="width: 400px; max-width: 650px;" placeholder="{vtranslate('LBL_DISPLAY_NAME_PLACEHOLDER',$MODULE)}" value="{decode_html($data.$displayname)}">
+						<input type="text" id="{$displayname}" name="{$displayname}" class="lineItemDisplayNameBox form-control" style="width: 400px; max-width: 650px;" placeholder="{vtranslate('LBL_DISPLAY_NAME_PLACEHOLDER',$MODULE)}" value="{decode_html($data.$displayname)|escape:'html'}">
 					</div>
 				{/if}
 				{if $COMMENT_EDITABLE}
