@@ -632,19 +632,15 @@ class Emails_Record_Model extends Vtiger_Record_Model {
 	 * @return type 
 	 */
 	public function replaceBrowserMergeTagWithValue($mergedDescription, $parentModule, $recipientId) {
-		global $application_unique_key;
 		if (!$this->trackURL) {
 			$this->trackURL = $this->getTrackingShortUrl($parentModule);
 		}
+		include_once 'modules/Emails/handlers/ViewInBrowser.php';
 		$receiverId = $parentModule[0] . $recipientId;
-		$urlParameters = http_build_query(array('rid' => $receiverId, 'applicationKey' => $application_unique_key));
-		$rlock = $this->generateSecureKey($urlParameters);
+		$urlParameters = http_build_query(array('rid' => $receiverId));
+		$rlock = Emails_ViewInBrowser_Handler::generateSignature($this->getId(), $receiverId);
 		$URL = $this->trackURL . "&$urlParameters" . "&rv=$rlock";
 		return str_replace(EmailTemplates_Module_Model::$BROWSER_MERGE_TAG, $URL, $mergedDescription);
-	}
-
-	public function generateSecureKey($urlParameters) {
-		return md5($urlParameters);
 	}
 
 	/**
