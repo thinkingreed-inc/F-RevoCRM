@@ -74,14 +74,25 @@ class CompanyLogoUploader
     }
 
     /**
-     * 元のファイル名から拡張子を除いて英数字・_・- のみに整え、画像形式に応じた拡張子を付ける
+     * 保存用のファイル名を作る。拡張子は画像形式から付け直し、元の名前は次の文字だけ「_」に置き換えて使う
+     * - 拡張子より前の「.」（x.php.png のような二重拡張子で PHP として実行させないため）
+     * - Windows でファイル名に使えない文字と制御文字（パス区切りや、属性値を閉じる「"」「<」「>」を含む）
+     * - 空白・「#」「%」「&」（ロゴの URL が壊れないように。sanitizeUploadFileName と同じ）
+     * - 4 バイトの UTF-8 文字（logoname 列が utf8mb3 の環境では保存できないため）
      */
     private static function buildFileName(string $originalName, string $extension): string
     {
-        $baseName = pathinfo(basename($originalName), PATHINFO_FILENAME);
-        $baseName = (string) preg_replace('/[^A-Za-z0-9_-]/', '_', $baseName);
-        $baseName = trim($baseName, '_');
-        if ($baseName === '' || strtolower($baseName) === 'application') {
+        $baseName = '';
+        if (preg_match('//u', $originalName) === 1) {
+            // basename() / pathinfo() はロケールによってマルチバイト文字を壊すため使わない
+            $name = (string) preg_replace('/^.*[\/\\\\]/su', '', $originalName);
+            $dotPos = strrpos($name, '.');
+            $baseName = $dotPos === false ? $name : substr($name, 0, $dotPos);
+            $baseName = (string) preg_replace('/[\x00-\x1F\x7F\\\\\/:*?"<>|.\s#%&\x{10000}-\x{10FFFF}]/u', '_', $baseName);
+            // logoname 列（varchar(50)）に拡張子を含めて収まる長さにする
+            $baseName = mb_substr($baseName, 0, 45, 'UTF-8');
+        }
+        if (trim($baseName, '_') === '' || strtolower($baseName) === 'application') {
             $baseName = 'logo';
         }
         return $baseName . '.' . $extension;
