@@ -12,6 +12,7 @@ require_once 'include/utils/utils.php';
 require_once 'include/utils/CommonUtils.php';
 
 require_once 'includes/Loader.php';
+require_once __DIR__ . '/../http/CsrfMagicPolicy.php';
 vimport ('includes.runtime.EntryPoint');
 
 class Vtiger_WebUI extends Vtiger_EntryPoint {
@@ -116,8 +117,7 @@ class Vtiger_WebUI extends Vtiger_EntryPoint {
 		Vtiger_Session::init();
 		
 		// Better place this here as session get initiated
-		//skipping the csrf checking for the forgot(reset) password 
-		if($request->get('mode') != 'reset' && $request->get('action') != 'Login' && $request->get('mode') != 'fromMig')
+		if(!Vtiger_CsrfMagicPolicy::shouldSkip($request->get('action'), $request->get('mode'), $request->get('module')))
 			require_once 'libraries/csrf-magic/csrf-magic.php';
 
 		// TODO - Get rid of global variable $current_user
