@@ -13,7 +13,7 @@ class Vtiger_ShowFile_Helper {
 	/**
 	 * Function to display images out side of CRM (with out authentication)
 	 * @param type $fid - attachment id
-	 * @param type $encFileName - md5(filename)
+	 * @param type $encFileName - generateKey() で作った署名
 	 */
 	static function handle($fid, $encFileName) {
         global $upload_badext;
@@ -36,14 +36,24 @@ class Vtiger_ShowFile_Helper {
 			 * While saving the document applying decode_html to save in DB, but this is not happening for the images
 			 * This save happens from mailroom, inbox, record save, document save etc..
 			 */
-			if (md5($fileName) == $encFileName || md5($sanitizedFileName) == $encFileName) {
+			// key は「添付ID＋ファイル名」を application_unique_key で署名した値（DB上の名前 / サニタイズ後の名前のどちらでも可）
+			$keyValid = false;
+			if (is_string($encFileName) && $encFileName !== '') {
+				foreach (array($fileName, $sanitizedFileName) as $candidate) {
+					$expected = self::generateKey($fileId, $candidate);
+					if ($expected !== false && hash_equals($expected, $encFileName)) {
+						$keyValid = true;
+						break;
+					}
+				}
+			}
+			if ($keyValid) {
+                $finalFilePath = '';
                 if(!empty($storedFileName)){
                     $finalFilePath = $filePath.$fileId.'_'.$storedFileName;
-                }else if(is_null($storedFileName)){
-                    $finalFilePath = $filePath.$fileId.'_'.$encFileName;
                 }
                 $isFileExist = false;
-                if (file_exists($finalFilePath)) {
+                if ($finalFilePath !== '' && file_exists($finalFilePath)) {
                     $isFileExist = true;
                 } else {
                     $finalFilePath = $filePath.$fileId.'_'.$sanitizedFileName;
@@ -56,6 +66,24 @@ class Vtiger_ShowFile_Helper {
                 }
             }
 		}
+	}
+
+	/**
+	 * CRM の外から添付ファイルを取得するための key を作る
+	 * 添付ID＋ファイル名を、application_unique_key から導いた鍵で HMAC 署名する。
+	 * 鍵が未設定（インストール前のプレースホルダ含む）なら false を返し、検証は常に失敗させる。
+	 * @param <Integer> $fileId - attachment id
+	 * @param <String> $fileName - ファイル名
+	 * @return <String|false>
+	 */
+	static function generateKey($fileId, $fileName) {
+		$appKey = vglobal('application_unique_key');
+		if (!is_string($appKey) || $appKey === '' || $appKey === '_VT_APP_UNIQKEY_') {
+			return false;
+		}
+		// application_unique_key は他の用途（メール追跡URL等）でも使われるため、そのまま鍵にせず用途別に導出する
+		$secret = hash_hmac('sha256', 'vtiger-showfile', $appKey);
+		return hash_hmac('sha256', (int) $fileId . "\0" . $fileName, $secret);
 	}
 
 	/**
