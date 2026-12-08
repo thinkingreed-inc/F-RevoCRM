@@ -456,6 +456,20 @@ class Settings_Webforms_Record_Model extends Settings_Vtiger_Record_Model {
 	}
 
 	/**
+	 * 一覧画面（layouts/v7/modules/Settings/Vtiger/ListViewContents.tpl）に出す値（HTML）
+	 * Webフォーム名は利用者が入力した文字列なので、翻訳（vtranslate は HTML エンティティを戻す）に通さず、
+	 * 文字としてエスケープして出す。それ以外の項目は従来どおり翻訳して出す
+	 * @param <String> $key
+	 * @return <String>
+	 */
+	public function getListViewDisplayValue($key) {
+		if ($key === 'name') {
+			return htmlspecialchars(decode_html($this->get($key)), ENT_QUOTES, 'UTF-8');
+		}
+		return vtranslate($this->getDisplayValue($key), $this->getModule()->getName(true));
+	}
+
+	/**
 	 * Function to check whether the captcha is enabled or not
 	 * @return <boolean> true/false
 	 */
