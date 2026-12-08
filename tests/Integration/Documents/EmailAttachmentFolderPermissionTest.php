@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Documents;
 
+use Emails_MassSaveAjax_View;
 use Emails_Record_Model;
 use Tests\Support\DocumentsTestCase;
 
 /**
- * メールの添付経路（Emails_Record_Model::isAttachmentAccessible）でドキュメントのフォルダ権限が効くこと。
+ * メールの添付経路でドキュメントのフォルダ権限が効くこと。
  *
- * isAttachmentAccessible はメール画面の添付ダウンロード（Emails_DownloadFile_Action）と、
- * 送信時の既存添付の複製（Emails_MassSaveAjax_View）が使う。標準の isPermitted はフォルダ権限を
- * 見ないため、ドキュメントのファイルはフォルダの参照権限も確かめる。
+ * - Emails_Record_Model::isAttachmentAccessible: メール画面の添付ダウンロード（Emails_DownloadFile_Action）と、
+ *   送信時の既存添付の複製（Emails_MassSaveAjax_View の attachments[][fileid]）が使う
+ * - Emails_MassSaveAjax_View::filterAttachableDocumentIds: 送信時に添付するドキュメント
+ *   （documentids と attachments[][docid]）を絞る
+ *
+ * 標準の isPermitted はフォルダ権限を見ないため、フォルダの参照権限も確かめる。
  */
 final class EmailAttachmentFolderPermissionTest extends DocumentsTestCase
 {
@@ -23,6 +27,7 @@ final class EmailAttachmentFolderPermissionTest extends DocumentsTestCase
     {
         parent::setUpBeforeClass();
         require_once dirname(__DIR__, 3) . '/modules/Emails/models/Record.php';
+        require_once dirname(__DIR__, 3) . '/modules/Emails/views/MassSaveAjax.php';
     }
 
     protected function tearDown(): void
@@ -56,6 +61,34 @@ final class EmailAttachmentFolderPermissionTest extends DocumentsTestCase
         $attachmentId = $this->documentAttachmentInFolder([]);
 
         self::assertTrue(Emails_Record_Model::isAttachmentAccessible($attachmentId));
+    }
+
+    public function testDocumentsInUnreadableFolderAreNotAttached(): void
+    {
+        $readable = $this->createDocument('MailDocReadable', ['folderid' => $this->folderWithPermissions([['view', 'everyone', null]])]);
+        $unreadable = $this->createDocument('MailDocUnreadable', ['folderid' => $this->folderWithPermissions([])]);
+        $this->loginAs($this->generalUserId());
+
+        self::assertSame(
+            [$readable],
+            Emails_MassSaveAjax_View::filterAttachableDocumentIds([(string) $readable, (string) $unreadable, 'x']),
+            '参照できないフォルダのドキュメントと数字でない ID は添付しない'
+        );
+    }
+
+    public function testAdminCanAttachDocumentsInAnyFolder(): void
+    {
+        $unreadable = $this->createDocument('MailDocUnreadable', ['folderid' => $this->folderWithPermissions([])]);
+
+        self::assertSame([$unreadable], Emails_MassSaveAjax_View::filterAttachableDocumentIds([(string) $unreadable]));
+    }
+
+    /** @param array<int,array{0:string,1:string,2:string|int|null}> $permissions */
+    private function folderWithPermissions(array $permissions): int
+    {
+        $folderId = $this->createFolder('MailDocFolder');
+        $this->setFolderPermissions($folderId, $permissions);
+        return $folderId;
     }
 
     /**

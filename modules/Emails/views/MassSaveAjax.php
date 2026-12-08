@@ -33,6 +33,28 @@ class Emails_MassSaveAjax_View extends Vtiger_Footer_View {
 	}
 
 	/**
+	 * メールに添付してよいドキュメントだけを残す
+	 *
+	 * ドキュメントの DetailView 権限に加えて、フォルダの参照権限も要る。
+	 * 標準の isPermitted はフォルダ権限を見ないため、ここで確かめないと参照できないフォルダの
+	 * ドキュメントをメールに添付して持ち出せてしまう。
+	 *
+	 * @param array $documentIds
+	 * @return int[]
+	 */
+	public static function filterAttachableDocumentIds(array $documentIds) {
+		require_once 'modules/Documents/utils/FolderPermission.php';
+		$attachable = array();
+		foreach ($documentIds as $documentId) {
+			if (is_numeric($documentId) && isPermitted('Documents', 'DetailView', $documentId) === 'yes'
+				&& Documents_FolderPermission::canAccessDocument($documentId)) {
+				$attachable[] = (int) $documentId;
+			}
+		}
+		return $attachable;
+	}
+
+	/**
 	 * Function Sends/Saves mass emails
 	 * @param <Vtiger_Request> $request
 	 */
@@ -137,11 +159,9 @@ class Emails_MassSaveAjax_View extends Vtiger_Footer_View {
 
 		}
 
-		// 閲覧権限のないドキュメントは添付しない
+		// 閲覧権限のないドキュメントは添付しない（documentids と attachments[][docid] の両方）
 		if(is_array($documentIds)) {
-			$documentIds = array_values(array_filter($documentIds, function ($documentId) {
-				return is_numeric($documentId) && isPermitted('Documents', 'DetailView', $documentId) === 'yes';
-			}));
+			$documentIds = self::filterAttachableDocumentIds($documentIds);
 		}
 
 		// This will be used for sending mails to each individual
