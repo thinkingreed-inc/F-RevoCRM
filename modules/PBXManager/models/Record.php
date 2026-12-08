@@ -221,7 +221,7 @@ class PBXManager_Record_Model extends Vtiger_Record_Model{
     }    
     
     // Because, User is not related to crmentity 
-    public function buildSearchQueryWithUIType($uitype, $value, $module){
+    public static function buildSearchQueryWithUIType($uitype, $value, $module){
         if (empty($value)) {
             return false;
         }
@@ -242,6 +242,8 @@ class PBXManager_Record_Model extends Vtiger_Record_Model{
             }
         }
 
+        // $value はリクエスト由来のため、エスケープしてから埋め込む
+        $escapedValue = PearDatabase::getInstance()->sql_escape_string($value);
         $entityfields = getEntityField($module);
         $querycolumnnames = implode(',', $lookupcolumns);
         $entitycolumnnames = $entityfields['fieldname'];
@@ -256,9 +258,9 @@ class PBXManager_Record_Model extends Vtiger_Record_Model{
             foreach ($lookupcolumns as $columnname) {
                 if (!empty($columnname)) {
                     if ($i == 0 || $i == ($columnCount))
-                        $query .= sprintf("%s = '%s'", $columnname, $value);
+                        $query .= sprintf("%s = '%s'", $columnname, $escapedValue);
                     else
-                        $query .= sprintf(" OR %s = '%s'", $columnname, $value);
+                        $query .= sprintf(" OR %s = '%s'", $columnname, $escapedValue);
                     $i++;
                 }
             }
