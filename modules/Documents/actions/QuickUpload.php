@@ -41,6 +41,9 @@ class Documents_QuickUpload_Action extends Vtiger_Action_Controller {
 				throw new Exception('Maximum 10 files can be uploaded at once');
 			}
 
+			// 関連付け先は、ファイルを保存する前に確かめる（拒否したのにドキュメントだけ残らないように）
+			$parentRecordModel = $this->getParentRecordModel($request);
+
 			for ($i = 0; $i < $fileCount; $i++) {
 				if ($files['error'][$i] !== UPLOAD_ERR_OK) {
 					$uploadedFiles[] = array(
@@ -78,13 +81,10 @@ class Documents_QuickUpload_Action extends Vtiger_Action_Controller {
 				$recordModel->save();
 
 				// 親レコードとの関連付け
-				$parentModule = $request->get('parent_module');
-				$parentId = $request->get('parent_id');
-				if (!empty($parentModule) && !empty($parentId)) {
-					$parentRecordModel = Vtiger_Record_Model::getInstanceById($parentId, $parentModule);
+				if ($parentRecordModel) {
 					$relationModel = Vtiger_Relation_Model::getInstance($parentRecordModel->getModule(), $recordModel->getModule());
 					if ($relationModel) {
-						$relationModel->addRelation($parentId, $recordModel->getId());
+						$relationModel->addRelation($parentRecordModel->getId(), $recordModel->getId());
 					}
 				}
 
@@ -106,6 +106,35 @@ class Documents_QuickUpload_Action extends Vtiger_Action_Controller {
 			$response->setError($e->getMessage());
 		}
 		$response->emit();
+	}
+
+	/**
+	 * 関連付け先のレコードを返す（指定が無ければ null）。
+	 *
+	 * 関連付けは関連リストからの紐付け（apis/RelationAPI.php）と同じく、親レコードの詳細を見られることを条件にする。
+	 * 見られないレコードや、parent_module と実際のモジュールが違うレコードには関連付けさせない。
+	 *
+	 * @param Vtiger_Request $request
+	 * @return Vtiger_Record_Model|null
+	 * @throws AppException 関連付けできない場合
+	 */
+	private function getParentRecordModel(Vtiger_Request $request) {
+		$parentModule = (string) $request->get('parent_module');
+		$parentId = $request->get('parent_id');
+		if ($parentModule === '' && empty($parentId)) {
+			return null;
+		}
+		if ($parentModule === '' || !is_numeric($parentId) || (int) $parentId <= 0) {
+			throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+		}
+		$parentId = (int) $parentId;
+		$actualModule = getSalesEntityType($parentId);
+		$sameModule = $actualModule === $parentModule
+			|| (in_array($actualModule, array('Calendar', 'Events'), true) && in_array($parentModule, array('Calendar', 'Events'), true));
+		if (!$sameModule || !Users_Privileges_Model::isPermitted($parentModule, 'DetailView', $parentId)) {
+			throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+		}
+		return Vtiger_Record_Model::getInstanceById($parentId, $parentModule);
 	}
 
 	private function getUploadErrorMessage($errorCode) {
