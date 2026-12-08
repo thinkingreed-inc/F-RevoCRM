@@ -9,6 +9,10 @@
  ************************************************************************************/
 
 function GetRelatedList($module,$relatedmodule,$focus,$query,$button,$returnset,$id='',$edit_val='',$del_val='',$skipActions=false) {
+	// webservice.php ではドキュメントの関連リスト（retrieve_related・query_related）を
+	// 参照できるフォルダのものに絞る（include/RelatedListView.php の GetRelatedListBase と同じ）
+	require_once 'include/Webservices/DocumentFolderAccess.php';
+	$query = WebserviceDocumentFolderAccess::restrictRelatedQuery($relatedmodule, $query);
 	return array( 'query' => $query , 'entries' => array() );
 }
 

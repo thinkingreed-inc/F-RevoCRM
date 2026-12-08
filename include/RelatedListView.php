@@ -44,6 +44,11 @@ if(!function_exists('GetHistory')) {
 
 function GetRelatedListBase($module,$relatedmodule,$focus,$query,$button,$returnset,$id='',$edit_val='',$del_val='',$skipActions=false)
 {
+   // webservice.php ではドキュメントの関連リストを参照できるフォルダのものに絞る。
+   // どちらの GetRelatedList が先に読まれても効くよう、webservice 用
+   // （include/Webservices/Relation.php）と同じ処理をここにも置く
+   require_once 'include/Webservices/DocumentFolderAccess.php';
+   $query = WebserviceDocumentFolderAccess::restrictRelatedQuery($relatedmodule, $query);
    return array('query' => $query);
 }
 

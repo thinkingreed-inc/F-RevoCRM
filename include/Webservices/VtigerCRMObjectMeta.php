@@ -8,6 +8,8 @@
  * All Rights Reserved.
  *************************************************************************************/
 
+require_once 'include/Webservices/DocumentFolderAccess.php';
+
 class VtigerCRMObjectMeta extends EntityMeta {
 
 	private $tabId;
@@ -234,10 +236,20 @@ class VtigerCRMObjectMeta extends EntityMeta {
 		}
 
 		$permitted = isPermitted($this->getTabName(),$operation,$id);
-		if(strcmp($permitted,"yes")===0){
-			return true;
+		if(strcmp($permitted,"yes")!==0){
+			return false;
 		}
-		return false;
+		// API の入口（webservice.php）ではドキュメントのフォルダ権限も見る（取得・更新・削除・query の各行）
+		if (WebserviceDocumentFolderAccess::isEnforcedFor($this->getTabName())) {
+			// query の各行の確認では WSID ではなくレコードIDがそのまま渡される。
+			// 件数取得（count(*)）の行のように ID が無いものは、FROM 句の結合で絞り済み
+			$recordId = !empty($id) ? $id : $webserviceId;
+			if (empty($recordId)) {
+				return true;
+			}
+			return WebserviceDocumentFolderAccess::isPermitted($recordId, $operation);
+		}
+		return true;
 	}
 
 	function hasAssignPrivilege($webserviceId){
@@ -577,6 +589,8 @@ class VtigerCRMObjectMeta extends EntityMeta {
 			$accessControlQuery = $instance->getNonAdminAccessControlQuery($this->getTabName(),
 					$this->user);
 		}
+		// API の入口（webservice.php）ではドキュメントを参照できるフォルダのものに絞る（件数取得も同じ条件）
+		$accessControlQuery .= WebserviceDocumentFolderAccess::accessControlJoin($this->getTabName());
 		return $accessControlQuery;
 	}
 

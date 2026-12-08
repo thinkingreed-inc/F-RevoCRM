@@ -8,6 +8,8 @@
  * All Rights Reserved.
  *************************************************************************************/
 
+require_once 'include/Webservices/DocumentFolderAccess.php';
+
 class VtigerModuleOperation extends WebserviceEntityOperation {
 	protected $tabId;
 	protected $isEntity = true;
@@ -34,6 +36,8 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
 	}
 	
 	public function create($elementType,$element){
+		// フォルダ権限を効かせる入口（webservice.php）では、書き込めないフォルダへの登録を断る
+		WebserviceDocumentFolderAccess::assertCreatable($elementType, $element);
 		$crmObject = new VtigerCRMObject($elementType, false);
 		
 		$element = DataTransform::sanitizeForInsert($element,$this->meta);
@@ -106,6 +110,8 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
 	
 	public function update($element){
 		$ids = vtws_getIdComponents($element["id"]);
+		// フォルダ権限を効かせる入口（webservice.php）では、書き込めないフォルダへの移動を断る
+		WebserviceDocumentFolderAccess::assertMovable($this->meta->getTabName(), $element);
 		$element = DataTransform::sanitizeForInsert($element,$this->meta);
 		$element = $this->protectUserFields($element, $ids[1]);
 		
@@ -132,6 +138,8 @@ class VtigerModuleOperation extends WebserviceEntityOperation {
 	
 	public function revise($element){
 		$ids = vtws_getIdComponents($element["id"]);
+		// フォルダ権限を効かせる入口（webservice.php）では、書き込めないフォルダへの移動を断る
+		WebserviceDocumentFolderAccess::assertMovable($this->meta->getTabName(), $element);
 		$element = DataTransform::sanitizeForInsert($element,$this->meta);
 		$element = $this->protectUserFields($element, $ids[1]);
 
