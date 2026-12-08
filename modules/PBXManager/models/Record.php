@@ -179,7 +179,10 @@ class PBXManager_Record_Model extends Vtiger_Record_Model{
         $db = PearDatabase::getInstance();
         $fnumber = preg_replace('/[-()\s+]/', '',$from);
         $rnumber = strrev($fnumber);
-        $result = $db->pquery('SELECT crmid, fieldname FROM '.self::lookuptableName.' WHERE fnumber LIKE "'. $fnumber . '%" OR rnumber LIKE "'. $rnumber . '%" ', array());
+        // 電話番号はリクエスト由来のため、SQL には連結せずプレースホルダで渡す（LIKE のワイルドカードも無効化する）
+        $fnumber = addcslashes($fnumber, '\\%_');
+        $rnumber = addcslashes($rnumber, '\\%_');
+        $result = $db->pquery('SELECT crmid, fieldname FROM '.self::lookuptableName.' WHERE fnumber LIKE ? OR rnumber LIKE ?', array($fnumber . '%', $rnumber . '%'));
         if($db->num_rows($result)){
             $crmid = $db->query_result($result, 0, 'crmid');
             $fieldname = $db->query_result($result, 0, 'fieldname');

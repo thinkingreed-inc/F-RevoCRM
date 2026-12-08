@@ -16,10 +16,16 @@ vimport('includes.http.Request');
 class PBXManager_PBXManager_Callbacks {
     
     function validateRequest($vtigersecretkey,$request) {
-        if($vtigersecretkey == $request->get('vtigersignature')){
-            return true;
+        // 秘密鍵が未設定（PBX ゲートウェイ未設定）のときは、署名の有無にかかわらず拒否する
+        if (!is_scalar($vtigersecretkey) || (string) $vtigersecretkey === '') {
+            return false;
         }
-        return false;
+        $signature = $request->get('vtigersignature');
+        if (!is_string($signature) || $signature === '') {
+            return false;
+        }
+        // == だと "0e…" 形式の数値文字列同士が等しくなるため、文字列として厳密に比較する
+        return hash_equals((string) $vtigersecretkey, $signature);
     }
 
     function process($request){
@@ -28,6 +34,8 @@ class PBXManager_PBXManager_Callbacks {
         if($this->validateRequest($connector->getVtigerSecretKey(),$request)) {
             $pbxmanagerController->process($request);
         }else {
+            // 認証に失敗したリクエストは処理せず、403 を返す
+            http_response_code(403);
             $response = $connector->getXmlResponse();
             echo $response;
         }
