@@ -40,6 +40,17 @@ class Settings_Holidays_HolidayAPI_Api extends Vtiger_Api_Controller {
         return true;
     }
 
+    /**
+     * 読み取り（info / list）以外は休祝日・週休の設定を書き換えるため、POST と CSRF トークンを必須にする。
+     * 既定（validateReadAccess）は Referer しか見ず、GET でも通るため、罠のリンクを踏ませるだけで実行させられる
+     */
+    public function validateRequest(Vtiger_Request $request) {
+        if (in_array($request->get('mode'), array('info', 'list'), true)) {
+            return $request->validateReadAccess();
+        }
+        return $request->validateWriteAccess();
+    }
+
     protected function processApi(Vtiger_Request $request) {
         $mode = $request->get('mode');
         switch ($mode) {
