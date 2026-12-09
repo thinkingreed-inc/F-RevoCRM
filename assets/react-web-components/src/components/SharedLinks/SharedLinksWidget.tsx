@@ -23,6 +23,13 @@ type VtigerWindow = Window & {
   csrfMagicName?: string;
 };
 
+/** 右端に出す開き方の印 */
+const OPEN_MODE_ICONS: Record<SharedLinkWidgetItem["openMode"], string> = {
+  tab: "fa-external-link",
+  window: "fa-clone",
+  self: "fa-angle-right",
+};
+
 function defaultEnvironment(): OpenEnvironment {
   const w = window as VtigerWindow;
   return {
@@ -44,7 +51,7 @@ function defaultEnvironment(): OpenEnvironment {
  *
  * vtiger の共通 CSS に .group（margin 付き）があるため、Tailwind の group は名前付き（group/link）で使う。
  *
- * 1 件 = 1 行で、行全体がリンク。行は罫線で区切り、右端に開き方の印（別タブ / 別ウィンドウ）だけを出す。
+ * 1 件 = 1 行で、行全体がリンク。行は罫線で区切り、右端に開き方の印（別タブ / 別ウィンドウ / 同じウィンドウ）だけを出す。
  * F-RevoCRM の画面に合わせて、色は文字色・リンク色・灰色だけにする（色付きの目印は使わない）。
  * 公開範囲の判定とユーザー情報の差し込みはサーバーで済んでいる（公開範囲外のリンクは渡ってこない）。
  * 仕様: docs/specs/shared_links_widget.md 3.2 / 3.3
@@ -114,10 +121,13 @@ export const SharedLinksWidget: React.FC<SharedLinksWidgetProps> = ({
     <div className="sharedLinksList">
       {items.map((link, index) => {
         const isGet = link.method === "GET";
+        const isSelf = link.openMode === "self";
         const openLabel =
           link.openMode === "window"
             ? labels.openInNewWindow
-            : labels.openInNewTab;
+            : isSelf
+              ? labels.openInSameWindow
+              : labels.openInNewTab;
         return (
           <a
             key={link.id}
@@ -130,12 +140,17 @@ export const SharedLinksWidget: React.FC<SharedLinksWidgetProps> = ({
                 index === items.length - 1 ? "none" : "1px solid #e5e5e5",
             }}
             href={isGet ? link.url : "#"}
-            {...(isGet
-              ? {
-                  target: "_blank",
-                  rel: link.noreferrer ? "noopener noreferrer" : "noopener",
-                }
-              : { role: "button" })}
+            {...(!isGet
+              ? { role: "button" }
+              : isSelf
+                ? // 同じウィンドウ: target を付けず、CRM の画面からそのまま移る
+                  link.noreferrer
+                  ? { rel: "noreferrer" }
+                  : {}
+                : {
+                    target: "_blank",
+                    rel: link.noreferrer ? "noopener noreferrer" : "noopener",
+                  })}
             onClick={(e) => handleClick(e, link)}
           >
             <span style={{ flex: "1 1 auto", minWidth: 0 }}>
@@ -179,7 +194,7 @@ export const SharedLinksWidget: React.FC<SharedLinksWidgetProps> = ({
               style={{ flex: "0 0 auto", marginTop: 2, fontSize: 12 }}
             >
               <i
-                className={`fa ${link.openMode === "window" ? "fa-clone" : "fa-external-link"}`}
+                className={`fa ${OPEN_MODE_ICONS[link.openMode] ?? "fa-external-link"}`}
                 aria-hidden="true"
               />
               <span

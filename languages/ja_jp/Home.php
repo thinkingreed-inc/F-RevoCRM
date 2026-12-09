@@ -31,6 +31,7 @@ $languageStrings = array(
 	'LBL_SHARED_LINKS_SETTINGS' => '共有リンクを設定する',
 	'LBL_OPEN_IN_NEW_TAB' => '新しいタブで開く',
 	'LBL_OPEN_IN_NEW_WINDOW' => '新しいウィンドウで開く',
+	'LBL_OPEN_IN_SAME_WINDOW' => 'この画面で開く',
 	'LBL_SHARED_LINK_POPUP_BLOCKED' => 'ポップアップがブロックされました。ブラウザの設定で、このサイトのポップアップを許可してください。',
 	'LBL_SHARED_LINK_POST_BLOCKED' => 'このリンクの送り先は許可されていないため開けません。システム管理者に連絡してください。',
 );

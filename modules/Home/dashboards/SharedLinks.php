@@ -46,6 +46,7 @@ class Home_SharedLinks_Dashboard extends Vtiger_IndexAjax_View
             'settings' => vtranslate('LBL_SHARED_LINKS_SETTINGS', $moduleName),
             'openInNewTab' => vtranslate('LBL_OPEN_IN_NEW_TAB', $moduleName),
             'openInNewWindow' => vtranslate('LBL_OPEN_IN_NEW_WINDOW', $moduleName),
+            'openInSameWindow' => vtranslate('LBL_OPEN_IN_SAME_WINDOW', $moduleName),
             'popupBlocked' => vtranslate('LBL_SHARED_LINK_POPUP_BLOCKED', $moduleName),
             'postBlocked' => vtranslate('LBL_SHARED_LINK_POST_BLOCKED', $moduleName),
         ];

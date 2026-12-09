@@ -7,6 +7,8 @@ import type { SharedLinkWidgetItem } from "@/types/sharedLinks";
  * - GET・別ウィンドウ: window.open で開く
  * - POST・別タブ: フォームを組み立て、target="_blank" で送信する
  * - POST・別ウィンドウ: 空のウィンドウを開き、その中でフォームを組み立てて送信する
+ * - GET・同じウィンドウ: target の無い <a> のまま、ブラウザに任せる（ここでは何もしない）
+ * - POST・同じウィンドウ: フォームを組み立て、target="_self" で送信する（CRM の画面から移る）
  *
  * POST のフォームを HTML に書き出さないのは、csrf-magic が <form method="post"> に
  * CRM の CSRF トークンを埋め込み、リンク先へ送ってしまうため。
@@ -127,6 +129,17 @@ export function openSharedLink(
   // 空のウィンドウだけが開いて何も起きないのを避け、理由を知らせる
   if (link.blocked) {
     env.notify(messages.postBlocked);
+    return true;
+  }
+  if (link.openMode === "self") {
+    // 同じウィンドウなので noopener は要らない。Referer だけ止める
+    submitPost(
+      env.document,
+      link,
+      "_self",
+      link.noreferrer ? "noreferrer" : null,
+      env.csrfName,
+    );
     return true;
   }
   if (link.openMode !== "window") {

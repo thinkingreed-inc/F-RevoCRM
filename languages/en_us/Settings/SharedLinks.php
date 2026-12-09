@@ -51,6 +51,7 @@ $languageStrings = array(
 	'LBL_OPEN_MODE' => 'Open in',
 	'LBL_OPEN_MODE_TAB' => 'New tab',
 	'LBL_OPEN_MODE_WINDOW' => 'New window',
+	'LBL_OPEN_MODE_SELF' => 'Same window',
 	'LBL_WINDOW_WIDTH' => 'Width (px)',
 	'LBL_WINDOW_HEIGHT' => 'Height (px)',
 	'LBL_WINDOW_SIZE_NOTE' => 'Depending on browser or user settings, the link may open in a new tab.',

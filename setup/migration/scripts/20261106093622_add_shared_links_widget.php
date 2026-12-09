@@ -68,7 +68,7 @@ class Migration20261106093622_AddSharedLinksWidget extends FRMigrationClass {
             url VARCHAR(2000) NOT NULL,
             description TEXT DEFAULT NULL,
             method VARCHAR(4) NOT NULL DEFAULT 'GET' COMMENT 'GET / POST',
-            open_mode VARCHAR(10) NOT NULL DEFAULT 'tab' COMMENT 'tab: 別タブ / window: 別ウィンドウ',
+            open_mode VARCHAR(10) NOT NULL DEFAULT 'tab' COMMENT 'tab: 別タブ / window: 別ウィンドウ / self: 同じウィンドウ',
             window_width INT DEFAULT NULL,
             window_height INT DEFAULT NULL,
             noreferrer TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1: リファラーを送らない',

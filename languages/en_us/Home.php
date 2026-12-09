@@ -31,6 +31,7 @@ $languageStrings = array(
 	'LBL_SHARED_LINKS_SETTINGS' => 'Configure shared links',
 	'LBL_OPEN_IN_NEW_TAB' => 'Opens in a new tab',
 	'LBL_OPEN_IN_NEW_WINDOW' => 'Opens in a new window',
+	'LBL_OPEN_IN_SAME_WINDOW' => 'Opens in this window',
 	'LBL_SHARED_LINK_POPUP_BLOCKED' => 'The pop-up was blocked. Allow pop-ups for this site in your browser settings.',
 	'LBL_SHARED_LINK_POST_BLOCKED' => 'This link cannot be opened because its destination is not allowed. Contact your system administrator.',
 );

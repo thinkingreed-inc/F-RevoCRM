@@ -6,7 +6,8 @@
  */
 
 export type SharedLinkMethod = "GET" | "POST";
-export type SharedLinkOpenMode = "tab" | "window";
+/** tab: 別タブ / window: 別ウィンドウ / self: 同じウィンドウ（CRM の画面から移る） */
+export type SharedLinkOpenMode = "tab" | "window" | "self";
 export type SharedLinkVisibility = "all" | "targets";
 export type SharedLinkValueType = "fixed" | "user";
 export type SharedLinkTargetType =
@@ -166,6 +167,7 @@ export interface SharedLinkWidgetLabels {
   settings: string;
   openInNewTab: string;
   openInNewWindow: string;
+  openInSameWindow: string;
   popupBlocked: string;
   postBlocked: string;
 }

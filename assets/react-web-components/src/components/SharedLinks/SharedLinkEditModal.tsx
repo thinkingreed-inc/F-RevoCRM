@@ -468,6 +468,15 @@ export const SharedLinkEditModal: React.FC<SharedLinkEditModalProps> = ({
                 />
                 {t("LBL_OPEN_MODE_WINDOW")}
               </label>
+              <label style={radioLabelStyle}>
+                <input
+                  type="radio"
+                  name="shared-link-open-mode"
+                  checked={form.open_mode === "self"}
+                  onChange={() => changeOpenMode("self")}
+                />
+                {t("LBL_OPEN_MODE_SELF")}
+              </label>
               {form.open_mode === "window" && (
                 <div style={{ display: "flex", gap: 16, marginTop: 8 }}>
                   {(

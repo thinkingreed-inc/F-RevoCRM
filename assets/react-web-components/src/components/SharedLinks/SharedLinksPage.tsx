@@ -380,7 +380,9 @@ export const SharedLinksPage: React.FC = () => {
                 <td style={{ ...tdStyle, whiteSpace: "nowrap" }}>
                   {link.open_mode === "window"
                     ? `${t("LBL_OPEN_MODE_WINDOW")}（${link.window_width}×${link.window_height}）`
-                    : t("LBL_OPEN_MODE_TAB")}
+                    : link.open_mode === "self"
+                      ? t("LBL_OPEN_MODE_SELF")
+                      : t("LBL_OPEN_MODE_TAB")}
                 </td>
                 <td style={tdStyle}>{renderVisibility(link)}</td>
                 <td style={tdStyle}>

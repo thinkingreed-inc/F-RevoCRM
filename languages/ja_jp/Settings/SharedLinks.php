@@ -51,6 +51,7 @@ $languageStrings = array(
 	'LBL_OPEN_MODE' => '開き方',
 	'LBL_OPEN_MODE_TAB' => '別タブ',
 	'LBL_OPEN_MODE_WINDOW' => '別ウィンドウ',
+	'LBL_OPEN_MODE_SELF' => '同じウィンドウ',
 	'LBL_WINDOW_WIDTH' => '幅（px）',
 	'LBL_WINDOW_HEIGHT' => '高さ（px）',
 	'LBL_WINDOW_SIZE_NOTE' => 'ブラウザやユーザーの設定によっては、別タブで開くことがあります。',

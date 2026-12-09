@@ -18,7 +18,7 @@
 class Settings_SharedLinks_Rules_Model
 {
     public const METHODS = ['GET', 'POST'];
-    public const OPEN_MODES = ['tab', 'window'];
+    public const OPEN_MODES = ['tab', 'window', 'self'];
     public const VISIBILITIES = ['all', 'targets'];
     public const VALUE_TYPES = ['fixed', 'user'];
     public const TARGET_TYPES = ['Users', 'Groups', 'Roles', 'RoleAndSubordinates'];
