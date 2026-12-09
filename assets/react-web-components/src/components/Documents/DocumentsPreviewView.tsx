@@ -46,8 +46,11 @@ export const DocumentsPreviewView: React.FC<DocumentsPreviewViewProps> = ({
 }) => {
   const { t } = useOptionalTranslation();
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const { document: selectedDoc, isLoading: detailLoading } =
-    useDocumentDetail(selectedId);
+  const {
+    document: selectedDoc,
+    isLoading: detailLoading,
+    reload: reloadDetail,
+  } = useDocumentDetail(selectedId);
 
   // サブフォルダを取得（選択中のフォルダの直下のみ）
   const subFolders =
@@ -273,6 +276,7 @@ export const DocumentsPreviewView: React.FC<DocumentsPreviewViewProps> = ({
         document={selectedDoc}
         isLoading={detailLoading}
         onEdit={onEdit}
+        onReload={() => reloadDetail({ silent: true })}
       />
     </div>
   );

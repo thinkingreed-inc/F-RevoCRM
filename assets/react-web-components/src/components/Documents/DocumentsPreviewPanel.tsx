@@ -3,12 +3,19 @@ import type { DocumentDetail } from "./types/documents";
 import { FilePreviewRenderer } from "./FilePreviewRenderer";
 import { useOptionalTranslation } from "../../hooks/useTranslation";
 import { htmlToPlainText } from "./utils/richText";
+import {
+  OfficeEditButton,
+  OfficeEditLockNotice,
+  OnlineEditButton,
+} from "./OfficeEditControls";
 
 interface DocumentsPreviewPanelProps {
   document: DocumentDetail | null;
   isLoading: boolean;
   onEdit?: (doc: DocumentDetail) => void;
   onBack?: () => void;
+  /** 詳細を読み直す（Office で編集した版・編集中の表示を反映する） */
+  onReload?: () => void;
 }
 
 function formatFileSize(bytes: number): string {
@@ -56,6 +63,7 @@ export const DocumentsPreviewPanel: React.FC<DocumentsPreviewPanelProps> = ({
   isLoading,
   onEdit,
   onBack,
+  onReload,
 }) => {
   const { t } = useOptionalTranslation();
   const isMobile = useIsMobile();
@@ -174,6 +182,34 @@ export const DocumentsPreviewPanel: React.FC<DocumentsPreviewPanelProps> = ({
           >
             {t("LBL_EDIT")}
           </button>
+          {!isMobile && (
+            <OfficeEditButton
+              doc={doc}
+              onReload={onReload}
+              style={{
+                padding: "4px 12px",
+                border: "none",
+                borderRadius: 4,
+                fontSize: 12,
+                color: "#fff",
+                backgroundColor: "#2f6fb3",
+                cursor: "pointer",
+              }}
+            />
+          )}
+          <OnlineEditButton
+            doc={doc}
+            onReload={onReload}
+            style={{
+              padding: "4px 12px",
+              border: "1px solid #2f6fb3",
+              borderRadius: 4,
+              fontSize: 12,
+              color: "#2f6fb3",
+              backgroundColor: "#fff",
+              cursor: "pointer",
+            }}
+          />
           {doc.filelocationtype === "I" && doc.download_url && (
             <a
               href={doc.download_url}
@@ -192,6 +228,8 @@ export const DocumentsPreviewPanel: React.FC<DocumentsPreviewPanelProps> = ({
           )}
         </div>
       </div>
+
+      <OfficeEditLockNotice doc={doc} onReload={onReload} />
 
       {/* スマホ: プレビュー拡大モーダル（FilePreviewRenderer の FullscreenModal を利用） */}
       {isMobile && showMobilePreview && (

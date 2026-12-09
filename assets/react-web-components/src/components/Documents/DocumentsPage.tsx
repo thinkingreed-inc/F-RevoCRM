@@ -1115,6 +1115,7 @@ const DocumentsPageInner: React.FC<DocumentsPageProps> = ({
         isOpen={detailModalRecordId !== null}
         document={detailDocument}
         isLoading={detailLoading}
+        onReload={() => reloadDetail({ silent: true })}
         onClose={() => setDetailModalRecordId(null)}
         onEdit={(doc) => {
           setDetailModalRecordId(null);

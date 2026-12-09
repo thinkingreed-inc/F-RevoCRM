@@ -396,6 +396,28 @@ $languageStrings = array(
 	// File versions
 	'LBL_VERSION_INITIAL' => 'Initial upload',
 	'LBL_VERSION_FILE_REPLACED' => 'File replaced',
+	// Edit in desktop Office (WebDAV)
+	'LBL_OFFICE_EDIT_WORD' => 'Edit in Word',
+	'LBL_OFFICE_EDIT_EXCEL' => 'Edit in Excel',
+	'LBL_OFFICE_EDIT_POWERPOINT' => 'Edit in PowerPoint',
+	'LBL_OFFICE_EDIT_HINT' => 'Opens in Office installed on your PC. Saving registers a new version',
+	'LBL_OFFICE_EDIT_UNSUPPORTED' => 'This file cannot be edited in Office',
+	'LBL_OFFICE_OPEN_FAILED' => 'Could not open in Office',
+	'LBL_OFFICE_OPEN_LOCKED_CONFIRM' => '%s is editing this file in Office, so it will open read-only. Continue?',
+	'LBL_OFFICE_EDITING_BY' => '%s is editing this file in Office. The file cannot be replaced until editing is finished',
+	'LBL_OFFICE_EDITING_BY_ME' => 'You are editing this file in Office. Saving in Office registers a new version',
+	'LBL_OFFICE_RELEASE_LOCK' => 'Release edit lock',
+	'LBL_OFFICE_RELEASE_LOCK_CONFIRM' => 'After releasing, changes open in Office can no longer be saved to the CRM. Release the lock?',
+	'LBL_OFFICE_UNLOCK_DENIED' => 'Only the user editing the file or an administrator can release the lock',
+	'LBL_OFFICE_LOCKED_REPLACE_DENIED' => '%s is editing this file in Office, so it cannot be replaced. Try again after editing is finished',
+	'LBL_VERSION_OFFICE_EDIT' => 'Edited in Office',
+	'LBL_VERSION_BROWSER_EDIT' => 'Edited in browser',
+	'LBL_ONLINE_EDIT' => 'Edit in browser',
+	'LBL_ONLINE_EDIT_HINT' => 'Open and edit in the browser. You can edit together with others who open the same file',
+	'LBL_ONLINE_EDIT_UNAVAILABLE' => 'This file cannot be edited in the browser. The editor server is unreachable or the format is not supported.',
+	'LBL_SETUP_PARAMETER_MESSAGE_DOCUMENTS_ONLINE_EDITOR_URL' => 'URL of the editor server (a WOPI-capable server such as Collabora Online) used for editing in the browser and co-editing (e.g. https://office.example.com). Leave empty to disable editing in the browser.',
+	'LBL_SETUP_PARAMETER_MESSAGE_DOCUMENTS_ONLINE_EDITOR_WOPI_URL' => 'URL the editor server uses to connect to the CRM (e.g. http://crm.internal/). Leave empty to use the CRM URL (site_URL). Set this when the editor server reaches the CRM via an internal URL.',
+	'LBL_SETUP_PARAMETER_MESSAGE_DOCUMENTS_OFFICE_LOCK_MINUTES' => 'Lock duration (minutes) while a document is being edited in desktop Office. Office keeps renewing the lock while the file is open, and saving also extends it by this duration. If renewal stops (Office crash, PC sleep, etc.), the lock is released after this duration. Do not set it extremely short, or the lock may be released while editing. Default is 10 minutes, maximum is 720 minutes.',
 
 	// Compliance check results
 	'LBL_ISSUE_RECORD_NOT_FOUND' => 'Record not found',

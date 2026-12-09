@@ -2,6 +2,11 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import type { DocumentDetail, RelatedRecord } from "./types/documents";
 import { FilePreviewRenderer } from "./FilePreviewRenderer";
 import { ComplianceHistoryModal } from "./ComplianceHistoryModal";
+import {
+  OfficeEditButton,
+  OfficeEditLockNotice,
+  OnlineEditButton,
+} from "./OfficeEditControls";
 import { unlinkDocument } from "./utils/unlinkDocument";
 import { htmlToPlainText } from "./utils/richText";
 import { useOptionalTranslation } from "../../hooks/useTranslation";
@@ -20,6 +25,12 @@ interface DocumentDetailModalProps {
    * 渡されない場合は解除の操作を出さない（読み取り専用で使う画面のため）。
    */
   onRelationChanged?: (parentModule: string, parentId: number) => void;
+  /**
+   * 詳細を読み直す
+   *
+   * Office で編集（WebDAV）した版や、編集中の表示を反映するために使う。
+   */
+  onReload?: () => void;
 }
 
 function formatFileSize(bytes: number): string {
@@ -592,6 +603,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
   onEdit,
   onDelete,
   onRelationChanged,
+  onReload,
 }) => {
   const { t } = useOptionalTranslation();
   const isMobile = useIsMobile();
@@ -947,6 +959,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
             {doc?.title || t("LBL_DOCUMENT_DETAIL")}
           </div>
         </div>
+        {doc && <OfficeEditLockNotice doc={doc} onReload={onReload} />}
         <div style={{ flex: 1, overflowY: "auto" }}>
           {isLoading ? (
             <div style={{ padding: 40, textAlign: "center", color: "#A0AEC0" }}>
@@ -1261,6 +1274,25 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                   {t("LBL_EDIT")}
                 </button>
               )}
+              <OfficeEditButton
+                doc={doc}
+                onReload={onReload}
+                style={{
+                  ...btnStyle,
+                  background: "#2f6fb3",
+                  border: "1px solid #285f9a",
+                  color: "#fff",
+                }}
+              />
+              <OnlineEditButton
+                doc={doc}
+                onReload={onReload}
+                style={{
+                  ...btnStyle,
+                  color: "#2f6fb3",
+                  border: "1px solid #2f6fb3",
+                }}
+              />
               <button onClick={() => setShowHistory(true)} style={btnStyle}>
                 {t("LBL_SHOW_HISTORY")}
               </button>
@@ -1311,6 +1343,8 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
             ×
           </button>
         </div>
+
+        {doc && <OfficeEditLockNotice doc={doc} onReload={onReload} />}
 
         {/* Body: Preview | Scrollable cards */}
         <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
