@@ -782,6 +782,12 @@ function bindMouseWheelHandler(element, i) {
       deltaY = e.wheelDelta;
     }
 
+    // Shift+ホイールは横スクロール（ブラウザ標準・1.x 系に合わせる）。
+    // 横の量で届くブラウザもあるため、縦の量だけで届いたときに限り入れ替える
+    if (e.shiftKey && !deltaX) {
+      return [-deltaY, 0];
+    }
+
     return [deltaX, deltaY];
   }
 

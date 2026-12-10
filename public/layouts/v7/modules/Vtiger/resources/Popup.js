@@ -25,6 +25,28 @@ jQuery.Class("Vtiger_Popup_Js",{
 			var instance = new fallbackClassName();
 		}
 	    return instance;
+	},
+
+	/**
+	 * Shift+ホイールで横にスクロールする（ブラウザ標準に合わせる）
+	 * 同梱の mCustomScrollbar はホイールを縦にしか使わないため、capture で先に受け取って横に回す。
+	 * 同じ関数を渡すことで、ポップアップの再読み込みのたびに登録しても重複しない
+	 */
+	scrollHorizontallyOnShiftWheel: function(e){
+		var scrollData = jQuery(this).data('mCS');
+		if(!e.shiftKey || !scrollData || !scrollData.overflowed[1]){
+			return;
+		}
+		// 横の量で届くブラウザもあるため両方を見る。下・右が正。行単位・ページ単位はピクセルに直す
+		var unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? this.clientWidth : 1;
+		var delta = Math.round((e.deltaX || e.deltaY) * unit);
+		if(!delta){
+			return;
+		}
+		e.preventDefault();
+		e.stopPropagation();
+		// scrollTo は呼んだ時点の位置から目標を決めるため、アニメーションと待ちを無くして連続入力でも量を積み上げる
+		jQuery(this).mCustomScrollbar('scrollTo', {x: (delta > 0 ? '-=' : '+=') + Math.abs(delta)}, {scrollInertia: 0, timeout: 0});
 	}
 
 },{
@@ -957,6 +979,10 @@ jQuery.Class("Vtiger_Popup_Js",{
             };
             app.helper.showVerticalScroll(popupContainer.find('.popupEntriesDiv'), Options);
         }
+
+        jQuery('#popupModal .popupEntriesDiv, .popupModal .popupEntriesDiv').each(function(){
+            this.addEventListener('wheel', Vtiger_Popup_Js.scrollHorizontallyOnShiftWheel, true);
+        });
     },
 
 	registerToRemoveEmailFieldClickAttr : function() {
