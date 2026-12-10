@@ -756,8 +756,11 @@ class QueryGenerator {
 								}
 								$columnList[] = "$referenceTable.$column";
 							}
-							if(php7_count($columnList) > 1) {
+							if(php7_count($columnList) > 1 && $module == 'Users') {
 								$columnSql = getSqlForNameInDisplayFormat(array('last_name'=>$columnList[1],'first_name'=>$columnList[0],),'Users');
+							} else if(php7_count($columnList) > 1) {
+								// Users 以外は表示名の各項目を半角スペースで連結して比較する（vtiger_crmentity.label と同じ形式）
+								$columnSql = 'CONCAT(IFNULL(' . implode(", ''), ' ', IFNULL(", $columnList) . ", ''))";
 							} else {
 								$columnSql = implode('', $columnList);
 							}
