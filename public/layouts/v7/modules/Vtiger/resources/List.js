@@ -257,6 +257,24 @@ Vtiger.Class("Vtiger_List_Js", {
 				jQuery('.filePreview .preview-area').height(jQuery(window).height() - 143);
 			});
 		}
+	},
+
+	/**
+	 * Shift+ホイールで横にスクロールする（ブラウザ標準に合わせる）
+	 * 同梱の perfect-scrollbar（0.6 系）は Shift を見ずに縦の量を縦に使うため、capture で先に受け取って横に回す。
+	 * 横の量で届いたときは perfect-scrollbar が横に使うので任せる。
+	 * 同じ関数を渡すことで、一覧の再描画のたびに登録しても重複しない
+	 */
+	scrollHorizontallyOnShiftWheel: function (e) {
+		if (!e.shiftKey || e.deltaX || !e.deltaY || this.scrollWidth <= this.clientWidth) {
+			return;
+		}
+		// 行単位・ページ単位はピクセルに直す。下が右
+		var unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? this.clientWidth : 1;
+		this.scrollLeft += e.deltaY * unit;
+		jQuery(this).perfectScrollbar('update');
+		e.preventDefault();
+		e.stopPropagation();
 	}
 }, {
 	//contains the List View element.
@@ -3077,6 +3095,9 @@ Vtiger.Class("Vtiger_List_Js", {
 
 		tableContainer.perfectScrollbar({
 			'wheelPropagation': true
+		});
+		tableContainer.each(function () {
+			this.addEventListener('wheel', Vtiger_List_Js.scrollHorizontallyOnShiftWheel, true);
 		});
 
 		window.addEventListener('resize',function(){
