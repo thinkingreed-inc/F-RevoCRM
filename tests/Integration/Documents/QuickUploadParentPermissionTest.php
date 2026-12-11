@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Documents;
+namespace Tests\Integration\Documents;
 
 use AppException;
 use Documents_QuickUpload_Action;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Documents;
+namespace Tests\Integration\Documents;
 
 use Documents_DetailAPI_Api;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
