@@ -1,5 +1,53 @@
 # 更新履歴
 
+# F-RevoCRM8.1.1
+## アップグレード方法
+ - ファイル、DBのバックアップを確実に取得してください
+ - 差分ファイルを上書き更新してください
+ - `composer install` を実行してください
+ - WebComponentsをビルドしてください
+   ```bash
+   cd assets/react-web-components
+   npm install
+   npm run build
+   ```
+ - 以下のURLにアクセスし、マイグレーションを実施してください。
+`https://example.com/frevocrm/index.php?module=Migration&view=Index&mode=step1`
+※ドメインやディレクトリはお使いのF-RevoCRMに合わせてください。
+
+## What's Changed
+* [修正] #1889 ドキュメント画面の調整と、並列実行で不安定だった E2E の修正 by @Remicck in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1890
+* [修正] #1908 新規インストール時にシステム変数の保存が失敗しインストールが中断する問題を修正 by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1909
+* [修正] #1910 新規インストール時にブロック ID・項目 ID がずれてインストールが中断する問題を修正 by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1911
+* #969 レポートで関連モジュールのカスタム項目のみで絞り込むとSQLエラーになる問題を修正 by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1915
+* #1914 レポートで関連モジュールの担当を表示項目にするとSQLエラーになる問題を修正 by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1916
+* [修正] thinkingreed-inc#1917 Webフォームから送信すると Fatal error になりレコードが作成されない by @KashiwakuraKazuki in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1918
+* Fix/950-リスト表示でページを指定して遷移する際の総ページ数がおかしい by @chukkoo in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1561
+* #1921 ポップアップの総ページ数と関連リストの総件数が正しく表示されない問題を修正 by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1922
+* [修正] #1929 E2E CI のランナーを ubuntu-24.04 に固定し Playwright の chromium 非対応エラーを回避 by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1930
+* [修正] GitHub Actions のアクションを Node.js 24 対応版に更新 by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1948
+* [修正] ユーザー参照項目の候補検索で上司・部下関係にあるユーザーが表示されない問題を修正した by @Remicck in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1888
+* #1903 サイドバーのカスタムモジュールのアイコンがずれる不具合を修正 by @amino1205 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1904
+* [修正] #1956 カレンダーから既存の活動を編集・複製すると関連・ご担当者様名が正しく復元されない by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1957
+* #1892 メール送信時にテキスト版の本文が文字化けする不具合を修正 by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1958
+* [ドキュメント] CLAUDE.md にテーブル作成時の照合順序（utf8mb4_general_ci）の指示を追加 by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1962
+* [修正] #1967 インポート結果画面の「最新のインポートを取り消す」でレコードが削除されない by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1968
+* [修正] #1974 クイック作成の選択肢をトラックパッドのタップで選択できないことがある by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1975
+* [修正] #1974 複数選択肢をマウスで選択した後、キー操作が画面側に渡ってしまう by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/1976
+* [修正] #2007 インポートで表示名が複数項目のモジュールを参照する項目をマッチング項目にすると新規作成される by @chinseika in https://github.com/thinkingreed-inc/F-RevoCRM/pull/2009
+* [修正] 入力値の扱い・権限判定・表示処理などの見直し by @hasesho28 in https://github.com/thinkingreed-inc/F-RevoCRM/pull/2024
+
+## セキュリティに関する修正 / Security
+本バージョンにはセキュリティに関する修正が含まれます。できるだけ早い更新をお勧めします。
+This release contains security fixes. We recommend updating as soon as possible.
+
+## 謝辞 / Acknowledgements
+脆弱性をご報告いただいた kta1kri さんに感謝いたします。
+Thanks to kta1kri for reporting the vulnerabilities.
+
+**Full Changelog**: https://github.com/thinkingreed-inc/F-RevoCRM/compare/v8.1.0...v8.1.1
+
+
 # F-RevoCRM8.1.0
 ## アップグレード方法
  - ファイル、DBのバックアップを確実に取得してください
