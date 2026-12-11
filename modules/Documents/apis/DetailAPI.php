@@ -1,6 +1,8 @@
 <?php
 require_once 'modules/Documents/utils/ComplianceChecker.php';
 require_once 'modules/Documents/utils/FolderPermission.php';
+require_once 'modules/Documents/utils/OfficeEdit.php';
+require_once 'modules/Documents/utils/OnlineEditor.php';
 
 class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 
@@ -262,6 +264,8 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 			'previewable' => $previewable,
 			// 参照のみのフォルダなら変更できない。画面側で編集・削除を出さないために返す
 			'can_edit' => Documents_FolderPermission::canEditDocument($recordId),
+			// Word / Excel / PowerPoint で直接編集できるか・Office で編集中か
+			'office_edit' => $this->getOfficeEditInfo($recordId, $row, $currentUser),
 			'preview_max_size' => Documents_Module_Model::getPreviewMaxSizeInBytes(),
 			'preview_max_size_label' => Documents_Module_Model::getEffectiveMaxUploadSizeLabel(
 				Documents_Module_Model::getPreviewMaxSizeInBytes()
@@ -272,6 +276,50 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 			'audit_log' => $auditLog,
 			'file_versions' => $fileVersions,
 		);
+	}
+
+	/**
+	 * Office（デスクトップ版）での直接編集の情報を返す
+	 *
+	 * @param int $recordId
+	 * @param array $row vtiger_notes の行
+	 * @param Users_Record_Model $currentUser
+	 * @return array{application: string|null, can_open: bool, lock: array|null}
+	 */
+	private function getOfficeEditInfo($recordId, $row, $currentUser) {
+		$application = null;
+		if ($row['filelocationtype'] === 'I' && !empty($row['filename'])) {
+			$application = Documents_OfficeEdit::getApplication(decode_html($row['filename']));
+		}
+		$lock = null;
+		try {
+			$lock = Documents_OfficeEdit::describeLock($recordId, $currentUser);
+		} catch (Exception $e) {
+			// テーブル未作成（マイグレーション前）でも詳細は表示する
+		}
+		return array(
+			'application' => $application,
+			'can_open' => $application !== null
+				&& Users_Privileges_Model::isPermitted('Documents', 'EditView', $recordId)
+				&& Documents_FolderPermission::canEditDocument($recordId),
+			'lock' => $lock,
+			'online_edit_url' => $this->getOnlineEditUrl($recordId, $row),
+		);
+	}
+
+	/**
+	 * ブラウザでの編集画面の URL（編集サーバーが設定されていて、Office の形式のときだけ）
+	 *
+	 * 編集サーバーへの問い合わせ（discovery）は編集画面を開くときに行い、ここではしない
+	 * （詳細の表示が編集サーバーの応答待ちで遅くならないように）。
+	 */
+	private function getOnlineEditUrl($recordId, $row) {
+		if ($row['filelocationtype'] !== 'I' || empty($row['filename'])
+				|| !Documents_OnlineEditor::isEnabled()
+				|| !Documents_OnlineEditor::isEditableFormat(decode_html($row['filename']))) {
+			return null;
+		}
+		return 'index.php?module=Documents&view=OnlineEdit&record=' . (int) $recordId;
 	}
 
 	/**

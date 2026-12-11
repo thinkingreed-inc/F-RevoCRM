@@ -17,6 +17,14 @@ class Users_Logout_Action extends Vtiger_Action_Controller {
 	function process(Vtiger_Request $request) {
 		//Redirect into the referer page
 		$logoutURL = $this->getLogoutURL();
+
+		// ドキュメントを Office で直接編集するための URL（トークン）も使えなくする
+		$currentUser = Users_Record_Model::getCurrentUserModel();
+		if ($currentUser && $currentUser->getId()) {
+			require_once 'modules/Documents/utils/OfficeEdit.php';
+			Documents_OfficeEdit::revokeUserTokensQuietly($currentUser->getId());
+		}
+
         session_regenerate_id(true);
 		Vtiger_Session::destroy();
 		
