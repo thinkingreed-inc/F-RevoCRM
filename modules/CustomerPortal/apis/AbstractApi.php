@@ -157,6 +157,10 @@ abstract class CustomerPortal_API_Abstract {
 	}
 
 	protected function isFaqPublished($recordId) {
+		// recordId は VTQL に埋め込むため、Webservice ID 形式（例: 12x34）以外は拒否する
+		if (!is_string($recordId) || !preg_match('/^\d+x\d+$/', $recordId)) {
+			return false;
+		}
 		$sql = sprintf('SELECT faqstatus FROM %s WHERE id=\'%s\';', 'Faq', $recordId);
 		$result = vtws_query($sql, $this->getActiveUser());
 		if ($result[0]['faqstatus'] == 'Published') {

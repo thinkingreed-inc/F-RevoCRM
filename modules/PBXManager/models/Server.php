@@ -56,7 +56,16 @@ class PBXManager_Server_Model extends Vtiger_Base_Model{
     }
     
     public static function generateVtigerSecretKey() {
-        return uniqid(rand());
+        // 推測されない鍵にするため、暗号論的に安全な乱数で 32 文字の 16 進数を作る
+        if (function_exists('random_bytes')) {
+            return bin2hex(random_bytes(16));
+        }
+        $strong = false;
+        $bytes = function_exists('openssl_random_pseudo_bytes') ? openssl_random_pseudo_bytes(16, $strong) : false;
+        if ($bytes === false || $strong !== true) {
+            throw new Exception('A cryptographically secure random number generator is not available.');
+        }
+        return bin2hex($bytes);
     }
     
     public function getConnector(){

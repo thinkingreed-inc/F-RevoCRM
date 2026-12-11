@@ -10,6 +10,34 @@
 
 class Migration_DisableModules_Action extends Vtiger_Action_Controller {
 
+	/**
+	 * モジュールの無効化は管理者のみ
+	 * @param Vtiger_Request $request
+	 * @return bool
+	 * @throws AppException
+	 */
+	public function checkPermission(Vtiger_Request $request) {
+		$currentUser = Users_Record_Model::getCurrentUserModel();
+		if (!$currentUser || !$currentUser->isAdminUser()) {
+			throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+		}
+		return true;
+	}
+
+	/**
+	 * POST と CSRF トークンを必須にする。
+	 * 移行ウィザード経由（mode=fromMig）は CSRF 対策が読み込まれないため受け付けない
+	 * @param Vtiger_Request $request
+	 * @return void
+	 * @throws AppException
+	 */
+	public function validateRequest(Vtiger_Request $request) {
+		if ($request->get('mode') == 'fromMig') {
+			throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
+		}
+		$request->validateWriteAccess();
+	}
+
 	public function process(Vtiger_Request $request) {
 		$modulesList = $request->get('modulesList');
 		if ($modulesList) {

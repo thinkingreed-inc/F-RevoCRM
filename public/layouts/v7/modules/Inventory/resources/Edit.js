@@ -2857,7 +2857,7 @@ Vtiger_Edit_Js("Inventory_Edit_Js", {
 			return;
 		}
 		if (data['selectedName']) {
-			var message = app.vtranslate('OVERWRITE_EXISTING_MSG1')+app.vtranslate('SINGLE_'+data['source_module'])+' ('+data['selectedName']+') '+app.vtranslate('OVERWRITE_EXISTING_MSG2');
+			var message = app.vtranslate('OVERWRITE_EXISTING_MSG1')+app.vtranslate('SINGLE_'+data['source_module'])+' ('+app.helper.purifyContent(data['selectedName'])+') '+app.vtranslate('OVERWRITE_EXISTING_MSG2');
 			app.helper.showConfirmationBox({'message' : message}).then(
 			function(e) {
 				self.copyAddressDetails(data, container);

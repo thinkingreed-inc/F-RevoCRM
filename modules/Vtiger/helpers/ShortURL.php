@@ -34,8 +34,8 @@ class Vtiger_ShortURL_Helper {
 	static function generate(array $options) {
 		$db = PearDatabase::getInstance();
 		
-		// TODO Review the random unique ID generation
-		$uid = uniqid("", true);
+		// パスワード再設定等の唯一の認可キーになるため、推測不能な乱数で生成する
+		$uid = bin2hex(random_bytes(16));
 		
 		$handlerPath = $options['handler_path'];
 		$handlerClass= $options['handler_class'];

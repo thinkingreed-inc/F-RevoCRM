@@ -86,7 +86,10 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 		$previewable = $previewUrl !== ''
 			&& Documents_Module_Model::isPreviewableSize((int) $row['filesize']);
 
+		$moduleModel = Vtiger_Module_Model::getInstance('Documents');
+
 		// 関連レコード（モジュール日本語名・取引サマリ付き）
+		// ドキュメントを見られても、関連先のレコードを見られるとは限らない。詳細を見られるものだけ返す
 		$relatedRecords = array();
 		$relResult = $db->pquery(
 			"SELECT vtiger_senotesrel.crmid, vtiger_crmentity.setype, vtiger_crmentity.label
@@ -101,6 +104,9 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 			for ($i = 0; $i < $relRows; $i++) {
 				$relRow = $db->query_result_rowdata($relResult, $i);
 				$moduleName = $relRow['setype'];
+				if (!Users_Privileges_Model::isPermitted($moduleName, 'DetailView', (int) $relRow['crmid'])) {
+					continue;
+				}
 				$moduleLabel = $this->getModuleLabel($moduleName);
 				$summary = $this->getTransactionSummary($db, (int) $relRow['crmid'], $moduleName);
 				$relatedRecords[] = array(
@@ -115,7 +121,7 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 
 		// 電帳法データ
 		$compliance = null;
-		if (!empty($row['document_category'])) {
+		if (!empty($row['document_category']) && $this->isFieldViewable($moduleModel, 'document_category')) {
 			$compliance = array(
 				'document_category' => $row['document_category'],
 				'preservation_type' => $row['preservation_type'],
@@ -135,14 +141,20 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 				'compliance_notes' => Documents_ComplianceChecker::translateNotes(
 					decode_html($row['compliance_notes']), false),
 			);
+			// プロファイルで非表示にした項目は値を返さない
+			foreach (array_keys($compliance) as $complianceField) {
+				if (!$this->isFieldViewable($moduleModel, $complianceField)) {
+					$compliance[$complianceField] = null;
+				}
+			}
 		}
 
 		// 動的フィールド（Vtiger_Fieldに登録されたカスタムフィールド）
 		$dynamicFields = array();
-		$moduleModel = Vtiger_Module_Model::getInstance('Documents');
 		$allFields = $moduleModel->getFields();
 		foreach ($allFields as $fieldName => $fieldModel) {
-			if ($fieldModel->isCustomField() && $fieldModel->get('table') === 'vtiger_notes') {
+			// プロファイルで非表示にした項目は値を返さない
+			if ($fieldModel->isCustomField() && $fieldModel->get('table') === 'vtiger_notes' && $fieldModel->isViewable()) {
 				$columnName = $fieldModel->get('column');
 				$value = isset($row[$columnName]) ? $row[$columnName] : null;
 				// 適合チェック備考は翻訳キーで保存されているため、表示用に翻訳する
@@ -173,7 +185,8 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 					try {
 						$refId = intval($value);
 						$refModuleName = getSalesEntityType($refId);
-						if ($refModuleName) {
+						// 参照先を見られない場合は、ID だけ返して表示名は伏せる
+						if ($refModuleName && Users_Privileges_Model::isPermitted($refModuleName, 'DetailView', $refId)) {
 							$refLabel = Vtiger_Util_Helper::getRecordName($refId);
 							$dynamicFields[$fieldName . '_display'] = $refLabel ? $refLabel : '';
 							$dynamicFields[$fieldName . '_module'] = $refModuleName;
@@ -255,7 +268,7 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 			'filestatus' => (int) $row['filestatus'],
 			'fileversion' => $row['fileversion'],
 			'starred' => (int) $row['starred'] === 1,
-			'notecontent' => decode_html($row['notecontent']),
+			'notecontent' => $this->isFieldViewable($moduleModel, 'notecontent') ? decode_html($row['notecontent']) : '',
 			'note_no' => $row['note_no'],
 			'download_url' => $downloadUrl,
 			'preview_url' => $previewUrl,
@@ -286,7 +299,25 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 	}
 
 	/**
+	 * Documents の項目を見られるか（プロファイルの項目権限）。項目として登録されていない値は見せてよいとみなす
+	 *
+	 * @param Vtiger_Module_Model $moduleModel
+	 * @param string $fieldName
+	 * @return bool
+	 */
+	private function isFieldViewable($moduleModel, $fieldName) {
+		$fieldModel = $moduleModel->getField($fieldName);
+		if (!$fieldModel) {
+			return true;
+		}
+		return (bool) $fieldModel->isViewable();
+	}
+
+	/**
 	 * 取引系モジュールのサマリ情報（日付・金額）を取得する
+	 *
+	 * 関連先のレコードを見られることは呼び出し側で確かめる。ここでは項目ごとの表示権限を見て、
+	 * 見られない項目は null にする（両方見られなければサマリを返さない）
 	 */
 	private function getTransactionSummary($db, $crmId, $moduleName) {
 		$fieldMap = array(
@@ -300,7 +331,19 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 			return null;
 		}
 
-		$fields = $fieldMap[$moduleName];
+		// 項目名から列名を引く（合計の項目名 hdnGrandTotal と列名 total は違う）
+		$relatedModuleModel = Vtiger_Module_Model::getInstance($moduleName);
+		if (!$relatedModuleModel) {
+			return null;
+		}
+		$fields = array();
+		foreach ($fieldMap[$moduleName] as $key => $fieldName) {
+			$fieldModel = $relatedModuleModel->getField($fieldName);
+			$fields[$key] = ($fieldModel && $fieldModel->isViewable()) ? $fieldModel->get('column') : null;
+		}
+		if ($fields['date'] === null && $fields['amount'] === null) {
+			return null;
+		}
 		$tableMap = array(
 			'SalesOrder' => 'vtiger_salesorder',
 			'Invoice' => 'vtiger_invoice',
@@ -317,8 +360,11 @@ class Documents_DetailAPI_Api extends Vtiger_Api_Controller {
 		$table = $tableMap[$moduleName];
 		$idCol = $idMap[$moduleName];
 
+		// 列名は項目の定義（vtiger_field）から引いた値で、入力値は含まない
+		$dateColumn = $fields['date'] !== null ? $fields['date'] : 'NULL';
+		$amountColumn = $fields['amount'] !== null ? $fields['amount'] : 'NULL';
 		$result = $db->pquery(
-			"SELECT {$fields['date']} AS tx_date, {$fields['amount']} AS tx_amount
+			"SELECT {$dateColumn} AS tx_date, {$amountColumn} AS tx_amount
 			FROM $table WHERE $idCol = ?",
 			array($crmId)
 		);

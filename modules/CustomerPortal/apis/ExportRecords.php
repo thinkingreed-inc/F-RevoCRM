@@ -65,8 +65,8 @@ class CustomerPortal_ExportRecords extends CustomerPortal_API_Abstract {
 					}
 				}
 				$groupConditionsBy = $request->get('groupConditions');
-				if (empty($groupConditionsBy))
-					$groupConditionsBy = 'AND';
+				// 条件の結合子は VTQL に直接埋め込むため AND / OR に限定する
+				$groupConditionsBy = (strtoupper((string) $groupConditionsBy) === 'OR') ? 'OR' : 'AND';
 				$countSql = sprintf('SELECT count(*) FROM %s', $module);
 
 				if (!empty($fieldsArray)) {

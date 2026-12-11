@@ -38,7 +38,7 @@
 			</div>
 			<div style="width:90%;text-align: left;font-family:'Lucida Grande';font-size:15px">
 				<span style="margin-left:7%;">
-					{$FROM}
+					{$FROM|vtlib_purify}
 				</span>
 			</div>
 			<div class="clear-both"></div>
@@ -50,7 +50,7 @@
 			<div style="width:90%;text-align: left;font-family:'Lucida Grande';font-size:15px">
 				<span style="margin-left:7%;font-family:'Lucida Grande';font-size:15px">
 					{assign var=TO_EMAILS value=","|implode:$TO}
-					{$TO_EMAILS}
+					{$TO_EMAILS|vtlib_purify}
 				</span>
 			</div>
 			<div class="clear-both"></div>
@@ -63,7 +63,7 @@
 				<div style="width:90%;text-align: left;font-family:'Lucida Grande';font-size:15px">
 					<span style="margin-left:7%;">
 						{if !empty($CC)}
-							{$CC}
+							{$CC|vtlib_purify}
 						{/if}
 					</span>
 				</div>
@@ -78,7 +78,7 @@
 				<div style="width:90%;text-align: left;font-family:'Lucida Grande';font-size:15px">
 					<span style="margin-left:7%;">
 						{if !empty($BCC)}
-							{$BCC}
+							{$BCC|vtlib_purify}
 						{/if}
 					</span>
 				</div>
@@ -115,7 +115,7 @@
 		<div>
 			<div style="width:90%;text-align: left;margin-left:7%;font-family:'Lucida Grande';font-size:15px">
 				<span style="margin-left:7%;">
-					{decode_html($RECORD->get('description'))}
+					{vtlib_purify(decode_html($RECORD->get('description')))}
 				</span>
 			</div>
 			<div class="clear-both"></div>

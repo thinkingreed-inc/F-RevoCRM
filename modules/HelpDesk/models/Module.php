@@ -93,7 +93,8 @@ class HelpDesk_Module_Model extends Vtiger_Module_Model {
 	public function getTicketsByStatus($owner, $dateFilter) {
 		$db = PearDatabase::getInstance();
 
-		$ownerSql = $this->getOwnerWhereConditionForDashBoards($owner);
+		// 担当者IDはSQLに連結されるため、整数に変換して渡す
+		$ownerSql = $this->getOwnerWhereConditionForDashBoards((int)$owner);
 		if(!empty($ownerSql)) {
 			$ownerSql = ' AND vtiger_troubletickets.'.$ownerSql;
 		}

@@ -32,6 +32,12 @@ class CustomerPortal_FilterRecords extends CustomerPortal_API_Abstract {
 
 			if (empty($limit))
 				$limit = CustomerPortal_Config::$DEFAULT_PAGE_LIMIT;
+			// 以下の値は VTQL に直接埋め込むため、件数は整数、並び順は ASC / DESC に限定する
+			$limit = max(1, (int) $limit);
+			if (!empty($order) && !in_array(strtoupper($order), array('ASC', 'DESC'))) {
+				throw new Exception("Invalid sorting order", 1412);
+				exit;
+			}
 
 			$activeFields = CustomerPortal_Utils::getActiveFields($module);
 

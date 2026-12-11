@@ -34,6 +34,12 @@
 	require_once("include/Webservices/SessionManager.php");
 	require_once("include/Zend/Json.php");
 	require_once('include/logging.php');
+	require_once('include/Webservices/DocumentFolderAccess.php');
+
+	// ドキュメントのフォルダ権限を、共通の webservice 処理（取得・ファイル取得・更新・削除・
+	// query・関連リスト・登録先と移動先）でも効かせる。PC の画面と同じ範囲しか扱えないようにする
+	// （アクセスキーでこの入口を呼んでも、フォルダ権限を迂回できない）
+	WebserviceDocumentFolderAccess::enforce();
 
 	$API_VERSION = "0.22";
 

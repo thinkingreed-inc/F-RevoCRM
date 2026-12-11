@@ -30,6 +30,9 @@ class CustomerPortal_FetchRelatedRecords extends CustomerPortal_API_Abstract {
 			if (empty($page)) {
 				$page = 0;
 			}
+			// VTQL の LIMIT 句に埋め込むため整数に限定する
+			$page = max(0, (int) $page);
+			$pageLimit = max(1, (int) $pageLimit);
 
 			if ($module != 'ModComments' && !CustomerPortal_Utils::isModuleActive($module)) {
 				throw new Exception("Module not Accessible", 1412);

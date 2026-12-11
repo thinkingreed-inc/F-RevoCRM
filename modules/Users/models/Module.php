@@ -116,17 +116,18 @@ class Users_Module_Model extends Vtiger_Module_Model {
 		$db = PearDatabase::getInstance();
 		$result = $db->pquery('SELECT currency_code, currency_symbol FROM vtiger_currencies WHERE currency_name = ?', array($currencyName));
 		$num_rows = $db->num_rows($result);
-		if ($num_rows > 0) {
-			$currency_code = decode_html($db->query_result($result, 0, 'currency_code'));
-			$currency_symbol = decode_html($db->query_result($result, 0,'currency_symbol'));
+		if ($num_rows <= 0) {
+			// 通貨名は config.inc.php に書き込まれるため、通貨マスタに存在するもの以外は受け付けない
+			return false;
 		}
+		$currency_code = decode_html($db->query_result($result, 0, 'currency_code'));
+		$currency_symbol = decode_html($db->query_result($result, 0,'currency_symbol'));
 		$this->updateConfigFile($currencyName);
 		//Updating Database
 		$query = 'UPDATE vtiger_currency_info SET currency_name = ?, currency_code = ?, currency_symbol = ? WHERE id = ?';
 		$params = array($currencyName, $currency_code, $currency_symbol, '1');
 		$db->pquery($query, $params);
-
-
+		return true;
 	}
 
 	/**
@@ -134,14 +135,15 @@ class Users_Module_Model extends Vtiger_Module_Model {
 	* @param- $_REQUEST array
 	*/
 	public function updateConfigFile($currencyName) {
-		$currencyName = '$currency_name = \''.$currencyName.'\'';
+		// PHP の文字列リテラルとして書き込むため、引用符・バックスラッシュを var_export でエスケープする
+		$currencyName = '$currency_name = '.var_export((string)$currencyName, true);
 
 		//Updating in config inc file
 		$filename = 'config.inc.php';
 		if (file_exists($filename)) {
 			$contents = file_get_contents($filename);
 			$currentBaseCurrenyName = $this->getBaseCurrencyName();
-			$contents = str_replace('$currency_name = \''.$currentBaseCurrenyName.'\'', $currencyName, $contents);
+			$contents = str_replace('$currency_name = '.var_export((string)$currentBaseCurrenyName, true), $currencyName, $contents);
 			file_put_contents($filename, $contents);
 		}
 	}

@@ -1713,7 +1713,10 @@ class Vtiger_Functions {
         $fileId = $imageId;
         $fileName = $imageName;
 		if ($fileId) {
-			$publicUrl = "public.php?fid=$fileId&key=".md5($fileName);
+			$key = Vtiger_ShowFile_Helper::generateKey($fileId, $fileName);
+			if ($key !== false) {
+				$publicUrl = "public.php?fid=$fileId&key=".$key;
+			}
 		}
 		return $publicUrl;
 	}

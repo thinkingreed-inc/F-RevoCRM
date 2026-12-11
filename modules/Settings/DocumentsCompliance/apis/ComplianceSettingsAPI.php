@@ -37,6 +37,17 @@ class Settings_DocumentsCompliance_ComplianceSettingsAPI_Api extends Vtiger_Api_
         return true;
     }
 
+    /**
+     * 読み取り（info）以外は設定を書き換えるため、POST と CSRF トークンを必須にする。
+     * 既定（validateReadAccess）は Referer しか見ず、GET でも通るため、罠のリンクを踏ませるだけで実行させられる
+     */
+    public function validateRequest(Vtiger_Request $request) {
+        if ($request->get('mode') === 'info') {
+            return $request->validateReadAccess();
+        }
+        return $request->validateWriteAccess();
+    }
+
     protected function processApi(Vtiger_Request $request) {
         $mode = $request->get('mode');
         switch ($mode) {

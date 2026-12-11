@@ -31,6 +31,8 @@ class CustomerPortal_FetchReferenceRecords extends CustomerPortal_API_Abstract {
 			$labelFieldsArray = explode(',', $labelFields);
 
 			if (!empty($searchKey)) {
+				// VTQL の文字列リテラルとして埋め込むため引用符をエスケープする
+				$searchKey = str_replace("'", "''", (string) $searchKey);
 				$sql .= "WHERE ";
 				foreach ($labelFieldsArray as $labelField) {
 					$sql .= $labelField . " LIKE '%" . $searchKey . "%' OR ";

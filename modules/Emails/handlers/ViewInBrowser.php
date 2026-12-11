@@ -11,18 +11,31 @@ include_once 'modules/Users/Users.php';
 
 class Emails_ViewInBrowser_Handler {
 
-	function isRequestAuthorized(Vtiger_Request $request) {
-		$urlParameters = array();
-		$urlParameters['rid'] = $request->get('rid');
-		$urlParameters['applicationKey'] = vglobal('application_unique_key');
-
-		$verifyValue = $request->get('rv');
-		$url = http_build_query($urlParameters);
-
-		if ($verifyValue == md5($url))
-			return true;
-		else
+	/**
+	 * 「ブラウザで表示」URL の署名を作る（メール ID ＋ 受信者 ID を HMAC-SHA256 で署名）
+	 * application_unique_key は URL に載せず、ここで用途別の鍵を導いて署名にだけ使う。
+	 * 鍵が未設定（プレースホルダ含む）なら false を返し、検証は常に失敗させる。
+	 * @param <Integer> $emailId
+	 * @param <String> $recipientIdWithModule - 例: C123
+	 * @return <String|false>
+	 */
+	static function generateSignature($emailId, $recipientIdWithModule) {
+		$appKey = vglobal('application_unique_key');
+		if (!is_string($appKey) || $appKey === '' || $appKey === '_VT_APP_UNIQKEY_') {
 			return false;
+		}
+		$secret = hash_hmac('sha256', 'vtiger-email-view', $appKey);
+		return hash_hmac('sha256', (int) $emailId . "\0" . $recipientIdWithModule, $secret);
+	}
+
+	function isRequestAuthorized(Vtiger_Request $request, $emailId) {
+		$recipientIdWithModule = $request->get('rid');
+		$verifyValue = $request->get('rv');
+		if (!is_string($recipientIdWithModule) || $recipientIdWithModule === '' || !is_string($verifyValue) || $verifyValue === '') {
+			return false;
+		}
+		$expected = self::generateSignature($emailId, $recipientIdWithModule);
+		return $expected !== false && hash_equals($expected, $verifyValue);
 	}
 
 	/**
@@ -34,12 +47,8 @@ class Emails_ViewInBrowser_Handler {
 	 */
 	function viewInBrowser($data) {
 		$request = new Vtiger_Request(vtlib_purify($_REQUEST));
-		$isRequestAuthorized = $this->isRequestAuthorized($request);
+		$isRequestAuthorized = $this->isRequestAuthorized($request, $data['emailId']);
 		if ($isRequestAuthorized) {
-			$applicationKey = $request->get('applicationKey');
-			if (vglobal('application_unique_key') !== $applicationKey) {
-				exit;
-			}
 			global $current_user, $site_URL;
 			$current_user = Users::getActiveAdminUser();
 
@@ -54,9 +63,8 @@ class Emails_ViewInBrowser_Handler {
 			$description = $recordModel->get('description');
 			$urlParameters = array();
 			$urlParameters['rid'] = $recipientIdWithModule;
-			$urlParameters['applicationKey'] = $applicationKey;
 			$url = http_build_query($urlParameters);
-			$rlock = md5($url);
+			$rlock = self::generateSignature($emailId, $recipientIdWithModule);
 			$viewInBrowserMergeTagURL = $site_URL . "/shorturl.php?id=$shorturlId&$url&rv=$rlock";
 			$mergedDescription = str_replace(EmailTemplates_Module_Model::$BROWSER_MERGE_TAG, $viewInBrowserMergeTagURL, $description);
 			$htmlContent = getMergedDescription($mergedDescription, $recipientId, $parentModule);

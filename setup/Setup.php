@@ -21,6 +21,7 @@ require_once('modules/Users/models/Record.php');
 
 require_once('setup/utils/FRMenuSetting.php');
 require_once('setup/utils/FRModuleSetting.php');
+require_once('setup/utils/FRUserSetting.php');
 
 // ログインしているユーザー作成
 global $current_user;
@@ -146,6 +147,11 @@ $userRecordModel = Vtiger_Record_Model::getInstanceById(1, "Users");
 $userRecordModel->set("mode", "edit");
 $userRecordModel->set("language", "ja_jp");
 $userRecordModel->save();
+
+// 管理者ユーザーのアクセスキーを作り直す（dump_firstinstall.sql の固定値を残さない）
+require_once('modules/Users/CreateUserPrivilegeFile.php');
+FRUserSetting::regenerateAccessKey(1);
+createUserPrivilegesfile(1);
 
 // ウィジェット表示プルダウン内メニュー削除
 // $deleteWidgetMenu = array(

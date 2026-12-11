@@ -1845,7 +1845,7 @@ Vtiger.Class('Vtiger_Index_Js', {
 							var module = popupReferenceModuleElement.val();
 							var elementName = autoFillElement.attr('name');
 							var selectedName = container.find('#'+elementName+'_display').val();
-							var message = app.vtranslate('JS_OVERWRITE_AUTOFILL_MSG1')+' '+app.vtranslate('SINGLE_'+autoFillData.module)+" "+app.vtranslate('JS_OVERWRITE_AUTOFILL_MSG2')+" "+app.vtranslate('SINGLE_'+module)+' ('+selectedName+') '+app.vtranslate('SINGLE_'+autoFillData.module)+" ?";
+							var message = app.vtranslate('JS_OVERWRITE_AUTOFILL_MSG1')+' '+app.vtranslate('SINGLE_'+autoFillData.module)+" "+app.vtranslate('JS_OVERWRITE_AUTOFILL_MSG2')+" "+app.vtranslate('SINGLE_'+module)+' ('+app.helper.purifyContent(selectedName)+') '+app.vtranslate('SINGLE_'+autoFillData.module)+" ?";
 							var parentId = container.find('[name='+autoFillData.fieldname+']').val();
 
 							if(parentId != dataList.id && parentId) {

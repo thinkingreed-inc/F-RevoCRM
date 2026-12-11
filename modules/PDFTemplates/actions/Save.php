@@ -17,8 +17,10 @@ class PDFTemplates_Save_Action extends Vtiger_Save_Action {
     public function checkPermission($request) {
         $moduleName = $request->getModule();
 		$moduleModel = Vtiger_Module_Model::getInstance($moduleName);
-        if(!$moduleModel->isActive()){
-            return false;
+        // 呼び出し元は戻り値を見ないため、権限がない場合は例外で止める
+        $currentUserPrivilegesModel = Users_Privileges_Model::getCurrentUserPrivilegesModel();
+        if(!$moduleModel || !$moduleModel->isActive() || !$currentUserPrivilegesModel->hasModulePermission($moduleModel->getId())){
+            throw new AppException(vtranslate('LBL_PERMISSION_DENIED'));
         }
         return true;
     }

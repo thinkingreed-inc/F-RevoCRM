@@ -385,6 +385,10 @@ class ReportRun extends CRMEntity {
 		while ($columnslistrow = $adb->fetch_array($result)) {
 			$fieldname = "";
 			$fieldcolname = $columnslistrow["columnname"];
+			// 保存済みの列指定は SQL に連結されるため、形式が不正なものは使わない
+			if (!Reports_Record_Model::isValidReportColumn($fieldcolname)) {
+				continue;
+			}
 			list($tablename, $colname, $module_field, $fieldname, $single) = split(":", $fieldcolname);
 			list($module, $field) = split("_", $module_field, 2);
             $selectedModuleFields[$module][] = $fieldname;
@@ -797,6 +801,9 @@ class ReportRun extends CRMEntity {
 
 		for ($i = 0; $i < $noofrows; $i++) {
 			$fieldcolname = $adb->query_result($result, $i, "columnname");
+			if ($fieldcolname != "" && !Reports_Record_Model::isValidReportColumn($fieldcolname)) {
+				continue;
+			}
 			$ordercolumnsequal = true;
 			if ($fieldcolname != "") {
 				for ($j = 0; $j < php7_count($this->orderbylistcolumns); $j++) {
@@ -1027,6 +1034,64 @@ class ReportRun extends CRMEntity {
 		return $advft_criteria;
 	}
 
+	/**
+	 * レポートの別名（モジュール_ラベル）を識別子として引用する
+	 * @param string $alias
+	 * @return string
+	 */
+	protected function quoteReportAlias($alias) {
+		return '`' . str_replace('`', '``', (string)$alias) . '`';
+	}
+
+	/**
+	 * 保存済みの標準フィルタ（日付列・開始日・終了日）が SQL に連結できる形式かを返す
+	 * @param string $fieldcolname
+	 * @param string|null $startdate
+	 * @param string|null $enddate
+	 * @return bool
+	 */
+	protected function isValidStoredStdFilter($fieldcolname, $startdate, $enddate) {
+		foreach (array($startdate, $enddate) as $date) {
+			if ($date !== null && $date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+				return false;
+			}
+		}
+		return Reports_Record_Model::isValidReportColumn($fieldcolname);
+	}
+
+	/**
+	 * 絞り込み条件の結合子を AND / OR（空文字可）に限定する
+	 * @param mixed $glue
+	 * @return string
+	 * @throws Exception
+	 */
+	protected function sanitizeAdvFilterGlue($glue) {
+		if ($glue !== null && !is_string($glue)) {
+			throw new Exception('Invalid condition glue');
+		}
+		$normalized = strtoupper(trim((string)$glue));
+		if ($normalized === '' || $normalized === 'AND' || $normalized === 'OR') {
+			return $normalized;
+		}
+		throw new Exception('Invalid condition glue');
+	}
+
+	/**
+	 * 絞り込み条件の列指定（テーブル名:列名:ラベル:項目名:型）のうち、SQL に連結されるテーブル名・列名が識別子の形式であることを確認する
+	 * @param mixed $fieldcolname
+	 * @return void
+	 * @throws Exception
+	 */
+	protected function validateAdvFilterColumnName($fieldcolname) {
+		if ($fieldcolname === null || $fieldcolname === '') {
+			return;
+		}
+		$parts = explode(':', (string)$fieldcolname);
+		if (!preg_match('/^[A-Za-z0-9_]+$/', $parts[0]) || !isset($parts[1]) || !preg_match('/^[A-Za-z0-9_]+$/', $parts[1])) {
+			throw new Exception('Invalid filter column');
+		}
+	}
+
 	function generateAdvFilterSql($advfilterlist) {
 
 		global $adb;
@@ -1036,7 +1101,8 @@ class ReportRun extends CRMEntity {
 		$dateSpecificConditions = $customView->getStdFilterConditions();
 		$specialDateComparators = array('yesterday', 'today', 'tomorrow');
 		foreach ($advfilterlist as $groupindex => $groupinfo) {
-			$groupcondition = $groupinfo['condition'];
+			// 結合子・列名は SQL にそのまま連結されるため、AND/OR と識別子の形式に限定する
+			$groupcondition = $this->sanitizeAdvFilterGlue($groupinfo['condition']);
 			$groupcolumns = $groupinfo['columns'];
 
 			if (php7_count($groupcolumns) > 0) {
@@ -1046,7 +1112,8 @@ class ReportRun extends CRMEntity {
 					$fieldcolname = $columninfo["columnname"];
 					$comparator = $columninfo["comparator"];
 					$value = $columninfo["value"];
-					$columncondition = $columninfo["column_condition"];
+					$columncondition = $this->sanitizeAdvFilterGlue($columninfo["column_condition"]);
+					$this->validateAdvFilterColumnName($fieldcolname);
 					$advcolsql = array();
 
 					$selectedFields = explode(':', $fieldcolname);
@@ -1526,6 +1593,9 @@ class ReportRun extends CRMEntity {
 			$startdate = $stdfilterrow["startdate"];
 			$enddate = $stdfilterrow["enddate"];
 
+			if ($fieldcolname != "none" && !$this->isValidStoredStdFilter($fieldcolname, $startdate, $enddate)) {
+				return $stdfilterlist;
+			}
 			if ($fieldcolname != "none") {
 				$selectedfields = explode(":", $fieldcolname);
 				if ($selectedfields[0] == "vtiger_crmentity" . $this->primarymodule)
@@ -1732,6 +1802,9 @@ class ReportRun extends CRMEntity {
 			$startdate = $adb->query_result($result, $i, "startdate");
 			$enddate = $adb->query_result($result, $i, "enddate");
 
+			if ($fieldcolname != "none" && !$this->isValidStoredStdFilter($fieldcolname, $startdate, $enddate)) {
+				continue;
+			}
 			if ($fieldcolname != "none") {
 				$selectedfields = explode(":", $fieldcolname);
 				if ($selectedfields[0] == "vtiger_crmentity" . $this->primarymodule)
@@ -2007,14 +2080,13 @@ class ReportRun extends CRMEntity {
 		$inventoryModules = getInventoryModules();
 		while ($reportsortrow = $adb->fetch_array($result)) {
 			$fieldcolname = $reportsortrow["columnname"];
-			list($tablename, $colname, $module_field, $fieldname, $single) = split(":", $fieldcolname);
-			$sortorder = $reportsortrow["sortorder"];
-
-			if ($sortorder == "Ascending") {
-				$sortorder = "ASC";
-			} elseif ($sortorder == "Descending") {
-				$sortorder = "DESC";
+			if ($fieldcolname != "none" && !Reports_Record_Model::isValidReportColumn($fieldcolname)) {
+				continue;
 			}
+			list($tablename, $colname, $module_field, $fieldname, $single) = split(":", $fieldcolname);
+			$sortorder = ($reportsortrow["sortorder"] == "Descending") ? "DESC" : "ASC";
+			// 別名（モジュール_ラベル）は括弧などを含みうるため、識別子として引用して SQL に埋め込む
+			$quotedModuleField = $this->quoteReportAlias($module_field);
 
 			if ($fieldcolname != "none") {
 				$selectedfields = explode(":", $fieldcolname);
@@ -2031,7 +2103,7 @@ class ReportRun extends CRMEntity {
 
 				$sqlvalue = $selectedfields[0] . '.' . $selectedfields[1] . ' ' . $sortorder;
 				if ($selectedfields[4] == "D" && strtolower($reportsortrow["dategroupbycriteria"]) != "none") {
-					$groupField = $module_field;
+					$groupField = $quotedModuleField;
 					$groupCriteria = $reportsortrow["dategroupbycriteria"];
 					if (in_array($groupCriteria, array_keys($this->groupByTimeParent))) {
 						$parentCriteria = $this->groupByTimeParent[$groupCriteria];
@@ -2046,7 +2118,7 @@ class ReportRun extends CRMEntity {
 				$fieldId = getFieldid(getTabid($fieldModuleName[0]), $fieldname);
 				$fieldModel = Vtiger_Field_Model::getInstance($fieldId);
 				if($fieldModel && ($fieldModel->getFieldDataType()=='reference' || $fieldModel->getFieldDataType()=='owner')){
-					$sqlvalue = $module_field . ' ' . $sortorder;
+					$sqlvalue = $quotedModuleField . ' ' . $sortorder;
 				}
 				$grouplist[$fieldcolname] = $sqlvalue;
 				$temp = split("_", $selectedfields[2], 2);
@@ -2105,13 +2177,10 @@ class ReportRun extends CRMEntity {
 
 		for ($i = 0; $i < $noofrows; $i++) {
 			$fieldcolname = $adb->query_result($result, $i, "columnname");
-			$sortorder = $adb->query_result($result, $i, "sortorder");
-
-			if ($sortorder == "Ascending") {
-				$sortorder = "ASC";
-			} elseif ($sortorder == "Descending") {
-				$sortorder = "DESC";
+			if ($fieldcolname != "none" && !Reports_Record_Model::isValidReportColumn($fieldcolname)) {
+				continue;
 			}
+			$sortorder = ($adb->query_result($result, $i, "sortorder") == "Descending") ? "DESC" : "ASC";
 
 			if ($fieldcolname != "none") {
 				$this->orderbylistcolumns[] = $fieldcolname;
@@ -2124,7 +2193,7 @@ class ReportRun extends CRMEntity {
 				if ($selectedfields[0] == "vtiger_crmentity" . $this->primarymodule)
 					$selectedfields[0] = "vtiger_crmentity";
 				$sSQL .= $selectedfields[0] . "." . $selectedfields[1] . " " . $sortorder;
-				$this->orderbylistsql .= $selectedfields[0] . "." . $selectedfields[1] . " " . $selectedfields[2];
+				$this->orderbylistsql .= $selectedfields[0] . "." . $selectedfields[1] . " " . $this->quoteReportAlias($selectedfields[2]);
 			}
 		}
 		$log->info("ReportRun :: Successfully returned getSelectedOrderbyList" . $reportid);
@@ -4026,6 +4095,9 @@ class ReportRun extends CRMEntity {
 
 		while ($coltotalrow = $adb->fetch_array($result)) {
 			$fieldcolname = $coltotalrow["columnname"];
+			if ($fieldcolname != "none" && !Reports_Record_Model::isValidCalculationColumn($fieldcolname)) {
+				continue;
+			}
 			if ($fieldcolname != "none") {
 				$fieldlist = explode(":", $fieldcolname);
 				$field_tablename = $fieldlist[1];
@@ -4183,19 +4255,22 @@ class ReportRun extends CRMEntity {
 		for ($i = 0; $i < $noofrows; $i++) {
 			$fieldcolname = $adb->query_result($result, $i, "columnname");
 
+			if ($fieldcolname != "none" && !Reports_Record_Model::isValidCalculationColumn($fieldcolname)) {
+				continue;
+			}
 			if ($fieldcolname != "none") {
 				$fieldlist = explode(":", $fieldcolname);
 				if ($fieldlist[4] == 2) {
-					$sSQLList[] = "sum(" . $fieldlist[1] . "." . $fieldlist[2] . ") " . $fieldlist[3];
+					$sSQLList[] = "sum(" . $fieldlist[1] . "." . $fieldlist[2] . ") " . $this->quoteReportAlias($fieldlist[3]);
 				}
 				if ($fieldlist[4] == 3) {
-					$sSQLList[] = "avg(" . $fieldlist[1] . "." . $fieldlist[2] . ") " . $fieldlist[3];
+					$sSQLList[] = "avg(" . $fieldlist[1] . "." . $fieldlist[2] . ") " . $this->quoteReportAlias($fieldlist[3]);
 				}
 				if ($fieldlist[4] == 4) {
-					$sSQLList[] = "min(" . $fieldlist[1] . "." . $fieldlist[2] . ") " . $fieldlist[3];
+					$sSQLList[] = "min(" . $fieldlist[1] . "." . $fieldlist[2] . ") " . $this->quoteReportAlias($fieldlist[3]);
 				}
 				if ($fieldlist[4] == 5) {
-					$sSQLList[] = "max(" . $fieldlist[1] . "." . $fieldlist[2] . ") " . $fieldlist[3];
+					$sSQLList[] = "max(" . $fieldlist[1] . "." . $fieldlist[2] . ") " . $this->quoteReportAlias($fieldlist[3]);
 				}
 			}
 		}
@@ -4551,8 +4626,11 @@ class ReportRun extends CRMEntity {
 		$num_rows = $adb->num_rows($groupByTimeRes);
 		for ($i = 0; $i < $num_rows; $i++) {
 			$sortColName = $adb->query_result($groupByTimeRes, $i, 'sortcolname');
+			if (!Reports_Record_Model::isValidReportColumn($sortColName)) {
+				continue;
+			}
 			list($tablename, $colname, $module_field, $fieldname, $single) = split(':', $sortColName);
-			$groupField = $module_field;
+			$groupField = $this->quoteReportAlias($module_field);
 			$groupCriteria = $adb->query_result($groupByTimeRes, $i, 'dategroupbycriteria');
 			if (in_array($groupCriteria, array_keys($this->groupByTimeParent))) {
 				$parentCriteria = $this->groupByTimeParent[$groupCriteria];
@@ -4589,9 +4667,12 @@ class ReportRun extends CRMEntity {
 		$inventoryModules = getInventoryModules();
 		if ($adb->num_rows($sortFieldResult) > 0) {
 			$fieldcolname = $adb->query_result($sortFieldResult, 0, 'columnname');
+			if (!Reports_Record_Model::isValidReportColumn($fieldcolname)) {
+				return $groupByField;
+			}
 			list($tablename, $colname, $module_field, $fieldname, $typeOfData) = explode(":", $fieldcolname);
 			list($modulename, $fieldlabel) = explode('_', $module_field, 2);
-			$groupByField = $module_field;
+			$groupByField = $this->quoteReportAlias($module_field);
 			if ($typeOfData == "D") {
 				$groupCriteria = $adb->query_result($sortFieldResult, 0, 'dategroupbycriteria');
 				if (strtolower($groupCriteria) != 'none') {

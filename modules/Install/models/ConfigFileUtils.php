@@ -62,6 +62,15 @@ class Install_ConfigFileUtils_Model {
 		}
 	}
 
+	/**
+	 * application_unique_key を作る。セッションの照合や HMAC 署名の鍵に使うため、
+	 * 暗号用の乱数（256 ビット）から作る。
+	 * @return string 16 進数 64 文字
+	 */
+	public static function generateAppUniqueKey() {
+		return bin2hex(random_bytes(32));
+	}
+
 	function createConfigFile() {
 		/* open template configuration file read only */
 		$templateFilename = 'config.template.php';
@@ -101,7 +110,7 @@ class Install_ConfigFileUtils_Model {
 		  			$buffer = str_replace( "_MASTER_CURRENCY_", $this->currencyName, $buffer);
 
 			      	/* replace the application unique key variable */
-		      		$buffer = str_replace( "_VT_APP_UNIQKEY_", md5(sprintf("%d%s", (time() + rand(1,9999999)), md5($this->rootDirectory))) , $buffer);
+		      		$buffer = str_replace( "_VT_APP_UNIQKEY_", self::generateAppUniqueKey(), $buffer);
 
 					/* replace support email variable */
 					$buffer = str_replace( "_USER_SUPPORT_EMAIL_", $this->adminEmail, $buffer);
@@ -206,7 +215,7 @@ ini_set('memory_limit','64M');
 \$allow_exports = 'all';
 
 // files with one of these extensions will have '.txt' appended to their filename on upload
-\$upload_badext = array('php', 'php3', 'php4', 'php5', 'pl', 'cgi', 'py', 'asp', 'cfm', 'js', 'vbs', 'html', 'htm', 'exe', 'bin', 'bat', 'sh', 'dll', 'phps', 'phtml', 'xhtml', 'rb', 'msi', 'jsp', 'shtml', 'sth', 'shtm');
+\$upload_badext = array('php', 'php3', 'php4', 'php5', 'pl', 'cgi', 'py', 'asp', 'cfm', 'js', 'vbs', 'html', 'htm', 'exe', 'bin', 'bat', 'sh', 'dll', 'phps', 'phtml', 'xhtml', 'rb', 'msi', 'jsp', 'shtml', 'sth', 'shtm', 'php7', 'php8', 'phar', 'pht', 'phtm', 'pgif');
 
 // list_max_entries_per_page default value = 20
 \$list_max_entries_per_page = '20';
@@ -251,7 +260,7 @@ ini_set('memory_limit','64M');
 \$disable_stats_tracking = false;
 
 // Generating Unique Application Key
-\$application_unique_key = '".md5(time() + rand(1,9999999) + md5($this->rootDirectory)) ."';
+\$application_unique_key = '".self::generateAppUniqueKey()."';
 
 // trim descriptions, titles in listviews to this value
 \$listview_max_textlength = 40;

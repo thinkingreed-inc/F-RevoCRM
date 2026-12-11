@@ -105,16 +105,6 @@ class Settings_Vtiger_CompanyDetails_Model extends Settings_Vtiger_Module_Model 
 	}
 
 	/**
-	 * Function to save the logoinfo
-	 */
-	public function saveLogo($logoName) {
-		$uploadDir = vglobal('root_directory'). '/' .$this->logoPath;
-		$logoName = $uploadDir.$logoName;
-		move_uploaded_file($_FILES["logo"]["tmp_name"], $logoName);
-		copy($logoName, $uploadDir.'application.ico');
-	}
-
-	/**
 	 * Function to save the Company details
 	 */
 	public function save() {

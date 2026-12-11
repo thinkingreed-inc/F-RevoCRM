@@ -23,6 +23,17 @@ class Documents_ComplianceAPI_Api extends Vtiger_Api_Controller {
         return $permissions;
     }
 
+    /**
+     * 読み取り系以外（電帳法情報の保存、ハッシュ検証＝監査ログへの記録）は POST と CSRF トークンを必須にする。
+     * 既定（validateReadAccess）は Referer しか見ず、GET でも通るため、罠のリンクを踏ませるだけで実行させられる
+     */
+    public function validateRequest(Vtiger_Request $request) {
+        if (in_array($request->get('mode'), array('check_related', 'get_audit_log', 'compliance_report', 'check_compliance'), true)) {
+            return $request->validateReadAccess();
+        }
+        return $request->validateWriteAccess();
+    }
+
     protected function processApi(Vtiger_Request $request) {
         $mode = $request->get('mode');
         switch ($mode) {

@@ -59,7 +59,7 @@ class RecycleBin_RecycleBinAjax_Action extends Vtiger_Mass_Action {
 	 */
 	public function restoreRecords(Vtiger_Request $request){
 		$sourceModule = $request->get('sourceModule');
-		$recordIds = $this->getRecordsListFromRequest($request);
+		$recordIds = $this->filterTargetRecordIds($sourceModule, $this->getRecordsListFromRequest($request));
 		$recycleBinModule = new RecycleBin_Module_Model();
  
 		$response = new Vtiger_Response();	
@@ -100,7 +100,7 @@ class RecycleBin_RecycleBinAjax_Action extends Vtiger_Mass_Action {
 	 * @param type $reocrdIds
 	 */
 	public function deleteRecords(Vtiger_Request $request){
-		$recordIds = $this->getRecordsListFromRequest($request);
+		$recordIds = $this->filterTargetRecordIds($request->get('sourceModule'), $this->getRecordsListFromRequest($request));
 		$recycleBinModule = new RecycleBin_Module_Model();
  
 		$response = new Vtiger_Response();	
@@ -109,6 +109,54 @@ class RecycleBin_RecycleBinAjax_Action extends Vtiger_Mass_Action {
 			$response->setResult(array(true));
 			$response->emit();
 		} 
+	}
+
+	/**
+	 * 完全削除・復元の対象を、指定モジュールのレコードで、削除済み（ごみ箱にある）かつ削除権限があるものに絞る。
+	 * 削除状態は基本テーブルの deleted を正とする（基本テーブルに deleted 列がないモジュールのみ vtiger_crmentity を見る）。
+	 * @param mixed $sourceModule
+	 * @param mixed $recordIds
+	 * @return array<int, int>
+	 */
+	protected function filterTargetRecordIds($sourceModule, $recordIds) {
+		if (empty($sourceModule) || !is_string($sourceModule) || !is_array($recordIds) || empty($recordIds)) {
+			return array();
+		}
+		$recordIds = array_values(array_unique(array_map('intval', array_filter($recordIds, 'is_numeric'))));
+		$recordIds = array_values(array_filter($recordIds, function ($recordId) {
+			return $recordId > 0;
+		}));
+		if (empty($recordIds)) {
+			return array();
+		}
+		$moduleModel = Vtiger_Module_Model::getInstance($sourceModule);
+		if (!$moduleModel || !$moduleModel->isEntityModule()) {
+			return array();
+		}
+		$focus = CRMEntity::getInstance($moduleModel->getName());
+		$db = PearDatabase::getInstance();
+
+		$tableName = $focus->table_name;
+		$tableIndex = $focus->table_index;
+		$columns = $db->getColumnNames($tableName);
+		if (in_array('deleted', $columns)) {
+			$query = "SELECT $tableIndex AS id FROM $tableName WHERE deleted = 1 AND $tableIndex IN (" . generateQuestionMarks($recordIds) . ')';
+			$params = $recordIds;
+		} else {
+			$query = "SELECT $tableName.$tableIndex AS id FROM $tableName INNER JOIN vtiger_crmentity ON vtiger_crmentity.crmid = $tableName.$tableIndex"
+				. ' WHERE vtiger_crmentity.deleted = 1 AND vtiger_crmentity.setype = ? AND ' . "$tableName.$tableIndex IN (" . generateQuestionMarks($recordIds) . ')';
+			$params = array_merge(array($moduleModel->getName()), $recordIds);
+		}
+		$result = $db->pquery($query, $params);
+
+		$targetIds = array();
+		while ($row = $db->fetchByAssoc($result, -1, false)) {
+			$recordId = (int)$row['id'];
+			if (isPermitted($moduleModel->getName(), 'Delete', $recordId) === 'yes') {
+				$targetIds[] = $recordId;
+			}
+		}
+		return $targetIds;
 	}
 	
 }

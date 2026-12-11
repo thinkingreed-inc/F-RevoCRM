@@ -476,29 +476,23 @@ function vtws_getModuleHandlerFromId($id,$user){
 }
 
 function vtws_CreateCompanyLogoFile($fieldname) {
-	global $root_directory;
-	$uploaddir = $root_directory ."/public/logo/";
-	$allowedFileTypes = array("jpeg", "png", "jpg", "pjpeg" ,"x-png");
-	$binFile = $_FILES[$fieldname]['name'];
-	$fileType = $_FILES[$fieldname]['type'];
-	$fileSize = $_FILES[$fieldname]['size'];
-	$fileTypeArray = explode("/",$fileType);
-	$fileTypeValue = strtolower($fileTypeArray[1]);
-	if($fileTypeValue == '') {
-		$fileTypeValue = substr($binFile,strrpos($binFile, '.')+1);
+	require_once 'include/utils/CompanyLogoUploader.php';
+	$file = isset($_FILES[$fieldname]) ? $_FILES[$fieldname] : null;
+	if (!is_array($file) || empty($file['size'])) {
+		throw new WebServiceException(WebServiceErrorCode::$INVALIDTOKEN,
+			"$fieldname file upload failed");
 	}
-	if($fileSize != 0) {
-		if(in_array($fileTypeValue, $allowedFileTypes)) {
-			move_uploaded_file($_FILES[$fieldname]["tmp_name"],
-					$uploaddir.$_FILES[$fieldname]["name"]);
-			copy($uploaddir.$_FILES[$fieldname]["name"], $uploaddir.'application.ico');
-			return $binFile;
-		}
+	// 管理画面と同じく、実画像判定・PHP タグ検査・ファイル名と拡張子のサーバ側決定を行う
+	$logoName = CompanyLogoUploader::validate($file);
+	if ($logoName === false) {
 		throw new WebServiceException(WebServiceErrorCode::$INVALIDTOKEN,
 			"$fieldname wrong file type given for upload");
 	}
-	throw new WebServiceException(WebServiceErrorCode::$INVALIDTOKEN,
+	if (!CompanyLogoUploader::save($file, $logoName)) {
+		throw new WebServiceException(WebServiceErrorCode::$INVALIDTOKEN,
 			"$fieldname file upload failed");
+	}
+	return $logoName;
 }
 
 function vtws_getActorEntityName ($name, $idList) {

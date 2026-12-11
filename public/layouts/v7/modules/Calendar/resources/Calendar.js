@@ -2372,7 +2372,7 @@ Vtiger.Class("Calendar_Calendar_Js", {
 		};
 
 		var params = {
-			'title': event.title,
+			'title': app.helper.purifyContent(event.title),
 			'content': generatePopoverContentHTML(event),
 			'trigger': 'hover',
 			'closeable': true,
@@ -2991,8 +2991,8 @@ Vtiger.Class("Calendar_Calendar_Js", {
 			},
 			getAgendaEventTitle: function (event) {
 				return event.status === 'Held' ?
-						'<span><strike>' + event.title + '</strike><span>' :
-						'<span>' + event.title + '</span>';
+						'<span><strike>' + app.helper.purifyContent(event.title) + '</strike><span>' :
+						'<span>' + app.helper.purifyContent(event.title) + '</span>';
 			},
 			generateEventHTML: function (event) {
 				var html = '' +

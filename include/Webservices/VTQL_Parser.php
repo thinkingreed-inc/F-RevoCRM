@@ -249,6 +249,15 @@ function buildSelectStmt($sqlDump){
 					}
 					$whereValue = $groupId;
 				}
+				// 値は SQL に直接連結されるため、ID 系は数値のみに限定し、文字列リテラルはバックスラッシュを無害化する
+				$isIdValue = (strcmp($whereField, 'id') === 0 || in_array($whereField, array_keys($referenceFields)) || in_array($whereField, $ownerFields));
+				if(is_array($whereValue)){
+					foreach($whereValue as $index=>$value){
+						$whereValue[$index] = self::sanitizeWhereValue($value, $isIdValue, false);
+					}
+				}else{
+					$whereValue = self::sanitizeWhereValue($whereValue, $isIdValue, strcasecmp($whereOperator,'like')===0);
+				}
 				if(is_array($whereValue)){
 					$whereValue = "(".implode(',',$whereValue).")";
 				}elseif(strcasecmp($whereOperator, 'in') === 0){
@@ -306,6 +315,8 @@ function buildSelectStmt($sqlDump){
 		}
 		$this->query = $this->query.' LIMIT ';
 		foreach($sqlDump['limit'] as $ind=>$field){
+			// LIMIT には引用符付きの文字列トークンも渡り得るため、整数に限定する
+			$field = max(0, (int)trim($field, '\'"'));
 			if(!$offset){
 				$field = ($field>1000)? 1000: $field;
 			}
@@ -331,6 +342,32 @@ function getTables($sqlDump,$columns){
 	}
 	$tables = array_keys($tables);
 	return ($tables);
+}
+/**
+ * WHERE 句に連結する値を検証・無害化する
+ * @param mixed $value 字句解析後の値（文字列リテラルは引用符付き）
+ * @param bool $isIdValue id・参照・担当者項目の値か（ID の数値部分のみ許可）
+ * @param bool $isLike LIKE 演算子か
+ * @return string
+ */
+static function sanitizeWhereValue($value, $isIdValue, $isLike){
+	$value = (string)$value;
+	if($isIdValue){
+		// LIKE の場合は引用符付き（ワイルドカード可）、それ以外は数値のみ
+		$pattern = $isLike ? "/^'[0-9%_]*'$/" : "/^'?[0-9]+'?$/";
+		if(!preg_match($pattern, $value)){
+			throw new WebServiceException(WebServiceErrorCode::$INVALIDID, "Id specified is incorrect");
+		}
+		return $value;
+	}
+	if(strlen($value) >= 2 && $value[0] === "'" && substr($value, -1) === "'"){
+		// VTQL の文字列リテラルは '' で引用符をエスケープする仕様。MySQL ではバックスラッシュもエスケープ文字になるため二重化する
+		return "'".str_replace('\\', '\\\\', substr($value, 1, -1))."'";
+	}
+	if(!preg_match('/^[+-]?\w+$/', $value)){
+		throw new WebServiceException(WebServiceErrorCode::$QUERYSYNTAX, "Invalid value specified in where condition");
+	}
+	return $value;
 }
 function getReferenceValue($whereValue){
 	$whereValue = trim($whereValue,'\'"');

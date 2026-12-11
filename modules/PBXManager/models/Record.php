@@ -179,7 +179,10 @@ class PBXManager_Record_Model extends Vtiger_Record_Model{
         $db = PearDatabase::getInstance();
         $fnumber = preg_replace('/[-()\s+]/', '',$from);
         $rnumber = strrev($fnumber);
-        $result = $db->pquery('SELECT crmid, fieldname FROM '.self::lookuptableName.' WHERE fnumber LIKE "'. $fnumber . '%" OR rnumber LIKE "'. $rnumber . '%" ', array());
+        // 電話番号はリクエスト由来のため、SQL には連結せずプレースホルダで渡す（LIKE のワイルドカードも無効化する）
+        $fnumber = addcslashes($fnumber, '\\%_');
+        $rnumber = addcslashes($rnumber, '\\%_');
+        $result = $db->pquery('SELECT crmid, fieldname FROM '.self::lookuptableName.' WHERE fnumber LIKE ? OR rnumber LIKE ?', array($fnumber . '%', $rnumber . '%'));
         if($db->num_rows($result)){
             $crmid = $db->query_result($result, 0, 'crmid');
             $fieldname = $db->query_result($result, 0, 'fieldname');
@@ -218,7 +221,7 @@ class PBXManager_Record_Model extends Vtiger_Record_Model{
     }    
     
     // Because, User is not related to crmentity 
-    public function buildSearchQueryWithUIType($uitype, $value, $module){
+    public static function buildSearchQueryWithUIType($uitype, $value, $module){
         if (empty($value)) {
             return false;
         }
@@ -239,6 +242,8 @@ class PBXManager_Record_Model extends Vtiger_Record_Model{
             }
         }
 
+        // $value はリクエスト由来のため、エスケープしてから埋め込む
+        $escapedValue = PearDatabase::getInstance()->sql_escape_string($value);
         $entityfields = getEntityField($module);
         $querycolumnnames = implode(',', $lookupcolumns);
         $entitycolumnnames = $entityfields['fieldname'];
@@ -253,9 +258,9 @@ class PBXManager_Record_Model extends Vtiger_Record_Model{
             foreach ($lookupcolumns as $columnname) {
                 if (!empty($columnname)) {
                     if ($i == 0 || $i == ($columnCount))
-                        $query .= sprintf("%s = '%s'", $columnname, $value);
+                        $query .= sprintf("%s = '%s'", $columnname, $escapedValue);
                     else
-                        $query .= sprintf(" OR %s = '%s'", $columnname, $value);
+                        $query .= sprintf(" OR %s = '%s'", $columnname, $escapedValue);
                     $i++;
                 }
             }

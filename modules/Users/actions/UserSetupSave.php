@@ -25,8 +25,13 @@ class Users_UserSetupSave_Action extends Users_Save_Action {
 		//End
 
 		//Handling the System Setup
+		// この画面で行う基本通貨の変更（config.inc.php を書き換える）は、初回セットアップ時の管理者のみ許可する。
+		// 言語・タイムゾーン等の個人設定の保存は対象外
+		// （判定は insertEntryIntoCRMSetup より前に行うこと）
 		$currencyName = $request->get('currency_name');
-		if(!empty($currencyName)) $userModuleModel->updateBaseCurrency($currencyName);
+		if(!empty($currencyName) && Users_CRMSetup::isFirstUser(vglobal('current_user'))) {
+			$userModuleModel->updateBaseCurrency($currencyName);
+		}
 		$userModuleModel->insertEntryIntoCRMSetup($userRecordModel->getId());
 		//End
 

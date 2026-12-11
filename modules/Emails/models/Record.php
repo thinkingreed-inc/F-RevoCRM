@@ -632,19 +632,15 @@ class Emails_Record_Model extends Vtiger_Record_Model {
 	 * @return type 
 	 */
 	public function replaceBrowserMergeTagWithValue($mergedDescription, $parentModule, $recipientId) {
-		global $application_unique_key;
 		if (!$this->trackURL) {
 			$this->trackURL = $this->getTrackingShortUrl($parentModule);
 		}
+		include_once 'modules/Emails/handlers/ViewInBrowser.php';
 		$receiverId = $parentModule[0] . $recipientId;
-		$urlParameters = http_build_query(array('rid' => $receiverId, 'applicationKey' => $application_unique_key));
-		$rlock = $this->generateSecureKey($urlParameters);
+		$urlParameters = http_build_query(array('rid' => $receiverId));
+		$rlock = Emails_ViewInBrowser_Handler::generateSignature($this->getId(), $receiverId);
 		$URL = $this->trackURL . "&$urlParameters" . "&rv=$rlock";
 		return str_replace(EmailTemplates_Module_Model::$BROWSER_MERGE_TAG, $URL, $mergedDescription);
-	}
-
-	public function generateSecureKey($urlParameters) {
-		return md5($urlParameters);
 	}
 
 	/**
@@ -841,6 +837,36 @@ class Emails_Record_Model extends Vtiger_Record_Model {
 		
 		$result = $db->pquery("SELECT 1 FROM vtiger_email_access WHERE crmid = ? AND mailid = ? AND accesstime > ?", array($parentId, $this->getId(), $lastOpenTime));
 		if($db->num_rows($result)) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * 添付ファイルが、現在の利用者が閲覧できるレコードに紐づいているかを返す
+	 *
+	 * ドキュメントのファイルは、標準の権限（isPermitted）に加えてフォルダの参照権限も要る。
+	 * isPermitted はフォルダ権限を見ないため、ここで確かめないと参照できないフォルダのファイルを
+	 * メールの添付経路（ダウンロード・送信時の複製）から取得できてしまう。
+	 *
+	 * @param int $attachmentId
+	 * @return bool
+	 */
+	public static function isAttachmentAccessible($attachmentId) {
+		$db = PearDatabase::getInstance();
+		$result = $db->pquery('SELECT crmid FROM vtiger_seattachmentsrel WHERE attachmentsid = ?', array((int)$attachmentId));
+		while ($row = $db->fetchByAssoc($result, -1, false)) {
+			$crmId = $row['crmid'];
+			$relatedModule = getSalesEntityType($crmId);
+			if (!$relatedModule || isPermitted($relatedModule, 'DetailView', $crmId) !== 'yes') {
+				continue;
+			}
+			if ($relatedModule === 'Documents') {
+				require_once 'modules/Documents/utils/FolderPermission.php';
+				if (!Documents_FolderPermission::canAccessDocument($crmId)) {
+					continue;
+				}
+			}
 			return true;
 		}
 		return false;
