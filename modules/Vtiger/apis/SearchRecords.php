@@ -355,14 +355,18 @@ class Vtiger_SearchRecords_Api extends Vtiger_Api_Controller {
 
     /**
      * 検索可能なフィールド情報を取得
+     * isNameField はレコード名を構成する項目（vtiger_entityname）かどうか。
+     * 画面側はこれを先頭に並べ、表示列から漏れないようにする。
      */
     private function getSearchableFields($moduleModel) {
         $fields = array();
         $moduleFields = $moduleModel->getFields();
+        $nameFields = $moduleModel->getNameFields();
 
         // 検索に適したフィールドタイプ
+        // salutation は顧客担当者・リードの「名」（uitype 55）。レコード名の一部なので含める
         $searchableTypes = array(
-            'string', 'text', 'email', 'phone', 'url',
+            'string', 'text', 'email', 'phone', 'url', 'salutation',
             'picklist', 'multipicklist',
             'date', 'datetime',
             'integer', 'double', 'currency',
@@ -387,7 +391,8 @@ class Vtiger_SearchRecords_Api extends Vtiger_Api_Controller {
                 'label' => vtranslate($fieldModel->get('label'), $moduleModel->getName()),
                 'type' => $fieldType,
                 'uitype' => $fieldModel->get('uitype'),
-                'mandatory' => $fieldModel->isMandatory()
+                'mandatory' => $fieldModel->isMandatory(),
+                'isNameField' => in_array($fieldName, $nameFields, true)
             );
 
             // ピックリストの場合は選択肢を含める
