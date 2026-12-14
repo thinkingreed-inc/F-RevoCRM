@@ -14,7 +14,11 @@
 class Vtiger_Language_Handler {
 
 	//Contains module language translations
+	// 文言変更（LanguageConverter）を掛ける前の値を持つ。規則のモジュール名は「どの画面から頼まれたか」で決まり、
+	// 読み込んだ時点では分からないため、変換は値を返す出口で1回だけ行う
 	protected static $languageContainer;
+	// getModuleStringsFromFile が返す、文言変更を掛けた後の値（[言語][ファイル][頼んだ側のモジュール名]）
+	protected static $convertedContainer = array();
 	protected static $fileExists = array();
 	protected static $userLanguage;
 
@@ -31,13 +35,13 @@ class Vtiger_Language_Handler {
 		//decoding for Start Date & Time and End Date & Time 
 		if (!is_array($key))
 			$key = decode_html($key);
-		$translatedString = self::getLanguageTranslatedString($currentLanguage, $key, $module);
+		$translatedString = self::lookupString($currentLanguage, $key, $module, 'languageStrings');
 
 		// label not found in users language pack, then check in the default language pack(config.inc.php)
 		if ($translatedString === null) {
 			$defaultLanguage = vglobal('default_language');
 			if (!empty($defaultLanguage) && strcasecmp($defaultLanguage, $currentLanguage) !== 0) {
-				$translatedString = self::getLanguageTranslatedString($defaultLanguage, $key, $module);
+				$translatedString = self::lookupString($defaultLanguage, $key, $module, 'languageStrings');
 			}
 		}
 
@@ -45,7 +49,8 @@ class Vtiger_Language_Handler {
 		if ($translatedString === null) {
 			$translatedString = $key;
 		}
-		$translatedString = Settings_LanguageConverter_Module_Model::convertTranslate($translatedString, $module);
+		// 文言変更はここで1回だけ掛ける（言語ファイルの値は変換前のまま持っている）
+		$translatedString = Settings_LanguageConverter_Module_Model::convertTranslate($translatedString, $module, $currentLanguage);
 		return $translatedString;
 	}
 
@@ -57,15 +62,29 @@ class Vtiger_Language_Handler {
 	 * @return <String> translated string or null if translation not found
 	 */
 	public static function getLanguageTranslatedString($language, $key, $module = '') {
-		$moduleStrings = array();
+		$translatedString = self::lookupString($language, $key, $module, 'languageStrings');
+		if ($translatedString === null) {
+			return null;
+		}
+		return Settings_LanguageConverter_Module_Model::convertTranslate($translatedString, $module, $language);
+	}
 
-		$module = str_replace(':', '.', $module);
+	/**
+	 * 言語ファイルから文言を探す（文言変更は掛けない）
+	 * モジュール → 親モジュール（Settings 配下は Settings.Vtiger）→ 共通（Vtiger）の順に探す
+	 * @param <String> $language - en_us etc
+	 * @param <String> $key - label
+	 * @param <String> $module - module name
+	 * @param <String> $type - languageStrings or jsLanguageStrings
+	 * @return <String> 変換前の文言。見つからなければ null
+	 */
+	protected static function lookupString($language, $key, $module, $type) {
 		if (is_array($module))
 			return null;
-		$moduleStrings = self::getModuleStringsFromFile($language, $module);
-		if (!empty($moduleStrings['languageStrings'][$key])) {
-			$moduleStrings['languageStrings'][$key] = Settings_LanguageConverter_Module_Model::convertTranslate($moduleStrings['languageStrings'][$key], $$module);
-			return $moduleStrings['languageStrings'][$key];
+		$module = str_replace(':', '.', $module);
+		$moduleStrings = self::loadModuleStrings($language, $module);
+		if (!empty($moduleStrings[$type][$key])) {
+			return $moduleStrings[$type][$key];
 		}
 		// Lookup for the translation in base module, in case of sub modules, before ending up with common strings
 		if (strpos($module, '.') > 0) {
@@ -73,17 +92,15 @@ class Vtiger_Language_Handler {
 			if ($baseModule == 'Settings') {
 				$baseModule = 'Settings.Vtiger';
 			}
-			$moduleStrings = self::getModuleStringsFromFile($language, $baseModule);
-			if (!empty($moduleStrings['languageStrings'][$key])) {
-				$moduleStrings['languageStrings'][$key] = Settings_LanguageConverter_Module_Model::convertTranslate($moduleStrings['languageStrings'][$key], $$module);
-				return $moduleStrings['languageStrings'][$key];
+			$moduleStrings = self::loadModuleStrings($language, $baseModule);
+			if (!empty($moduleStrings[$type][$key])) {
+				return $moduleStrings[$type][$key];
 			}
 		}
 
-		$commonStrings = self::getModuleStringsFromFile($language);
-		if (!empty($commonStrings['languageStrings'][$key])) {
-			$moduleStrings['languageStrings'][$key] = Settings_LanguageConverter_Module_Model::convertTranslate($moduleStrings['languageStrings'][$key], $$module);
-			return $commonStrings['languageStrings'][$key];
+		$commonStrings = self::loadModuleStrings($language);
+		if (!empty($commonStrings[$type][$key])) {
+			return $commonStrings[$type][$key];
 		}
 		return null;
 	}
@@ -99,39 +116,58 @@ class Vtiger_Language_Handler {
 			$language = self::getLanguage();
 		}
 
-		$moduleStrings = array();
-
-		$module = str_replace(':', '.', $module);
-		$moduleStrings = self::getModuleStringsFromFile($language, $module);
-		if (!empty($moduleStrings['jsLanguageStrings'][$key])) {
-			return $moduleStrings['jsLanguageStrings'][$key];
+		$translatedString = self::lookupString($language, $key, $module, 'jsLanguageStrings');
+		if ($translatedString === null) {
+			$translatedString = $key;
 		}
-		// Lookup for the translation in base module, in case of sub modules, before ending up with common strings
-		if (strpos($module, '.') > 0) {
-			$baseModule = substr($module, 0, strpos($module, '.'));
-			if ($baseModule == 'Settings') {
-				$baseModule = 'Settings.Vtiger';
-			}
-			$moduleStrings = self::getModuleStringsFromFile($language, $baseModule);
-			if (!empty($moduleStrings['jsLanguageStrings'][$key])) {
-				return $moduleStrings['jsLanguageStrings'][$key];
-			}
-		}
-
-		$commonStrings = self::getModuleStringsFromFile($language);
-		if (!empty($commonStrings['jsLanguageStrings'][$key]))
-			return $commonStrings['jsLanguageStrings'][$key];
-
-		return $key;
+		return Settings_LanguageConverter_Module_Model::convertTranslate($translatedString, $module, $language);
 	}
 
 	/**
 	 * Function that returns translation strings from file
+	 * 文言変更を1回掛けた値を返す。$contextModule を省略したときは、読み込むファイルのモジュールの規則を掛ける
 	 * @global <array> $languageStrings - language specific string which is used in translations
+	 * @param <String> $module - module Name
+	 * @param <String> $contextModule - 文言変更のモジュール別の規則に使うモジュール名（どの画面から頼まれたか）
+	 * @return <array> - array if module has language strings else returns empty array
+	 */
+	public static function getModuleStringsFromFile($language, $module='Vtiger', $contextModule = null){
+		if ($contextModule === null) {
+			$contextModule = $module;
+		}
+		$file = str_replace(':', '.', $module);
+		if (isset(self::$convertedContainer[$language][$file][$contextModule])) {
+			return self::$convertedContainer[$language][$file][$contextModule];
+		}
+		$strings = self::loadModuleStrings($language, $module);
+		foreach ($strings as $type => $values) {
+			$strings[$type] = self::convertStrings($values, $contextModule, $language);
+		}
+		self::$convertedContainer[$language][$file][$contextModule] = $strings;
+		return $strings;
+	}
+
+	/**
+	 * 文言の配列の全部の値に文言変更を1回掛ける
+	 * @param <Array> $strings - key => 文言
+	 * @param <String> $module - 文言変更のモジュール別の規則に使うモジュール名
+	 * @param <String> $language - en_us etc
+	 * @return <Array>
+	 */
+	public static function convertStrings($strings, $module, $language) {
+		foreach ($strings as $key => $value) {
+			$strings[$key] = Settings_LanguageConverter_Module_Model::convertTranslate($value, $module, $language);
+		}
+		return $strings;
+	}
+
+	/**
+	 * 言語ファイルを読み込む（文言変更は掛けない）
+	 * @param <String> $language - en_us etc
 	 * @param <String> $module - module Name
 	 * @return <array> - array if module has language strings else returns empty array
 	 */
-	public static function getModuleStringsFromFile($language, $module='Vtiger'){
+	protected static function loadModuleStrings($language, $module='Vtiger'){
 		$module = str_replace(':', '.', $module);
 		if (!empty(self::$languageContainer[$language][$module])) {
 		    return self::$languageContainer[$language][$module];
@@ -146,12 +182,6 @@ class Vtiger_Language_Handler {
 			if (self::$fileExists[$file] == 'yes') {
 				checkFileAccessForInclusion($file);
 				require $file;
-				foreach($languageStrings as $key => $value) {
-					$languageStrings[$key] = Settings_LanguageConverter_Module_Model::convertTranslate($value, $moudle, $language);
-				}
-				foreach($jsLanguageStrings as $key => $value) {
-					$jsLanguageStrings[$key] = Settings_LanguageConverter_Module_Model::convertTranslate($value, $moudle, $language);
-				}
 				self::$languageContainer[$language][$module]['languageStrings'] = $languageStrings;
 				self::$languageContainer[$language][$module]['jsLanguageStrings'] = $jsLanguageStrings;
 			}
@@ -167,12 +197,6 @@ class Vtiger_Language_Handler {
 		if (self::$fileExists[$file] == 'yes') {            
 			checkFileAccessForInclusion($file);	
 			require $file;
-			foreach($languageStrings as $key => $value) {
-				$languageStrings[$key] = Settings_LanguageConverter_Module_Model::convertTranslate($value, $moudle, $language);
-			}
-			foreach($jsLanguageStrings as $key => $value) {
-				$jsLanguageStrings[$key] = Settings_LanguageConverter_Module_Model::convertTranslate($value, $moudle, $language);
-			}
 			self::$languageContainer[$language][$module]['languageStrings'] = array_merge(self::$languageContainer[$language][$module]['languageStrings'],$languageStrings);
 			self::$languageContainer[$language][$module]['jsLanguageStrings'] = array_merge(self::$languageContainer[$language][$module]['jsLanguageStrings'],$jsLanguageStrings);
 		} 
@@ -230,7 +254,7 @@ class Vtiger_Language_Handler {
 		foreach ($languages as $currentLanguage) {
 			$exportLangString = array();
 
-			$moduleStrings = self::getModuleStringsFromFile($currentLanguage, $module);
+			$moduleStrings = self::loadModuleStrings($currentLanguage, $module);
 			if (!empty($moduleStrings[$type])) {
 				$exportLangString = $moduleStrings[$type];
 			}
@@ -241,20 +265,21 @@ class Vtiger_Language_Handler {
 				if ($baseModule == 'Settings') {
 					$baseModule = 'Settings.Vtiger';
 				}
-				$moduleStrings = self::getModuleStringsFromFile($currentLanguage, $baseModule);
+				$moduleStrings = self::loadModuleStrings($currentLanguage, $baseModule);
 				if (!empty($moduleStrings[$type])) {
 					$exportLangString += $commonStrings[$type];
 				}
 			}
 
-			$commonStrings = self::getModuleStringsFromFile($currentLanguage);
+			$commonStrings = self::loadModuleStrings($currentLanguage);
 			if (!empty($commonStrings[$type])) {
 				$exportLangString += $commonStrings[$type];
 			}
 			$resultantLanguageString += $exportLangString;
 		}
 
-		return $resultantLanguageString;
+		// 文言変更はここで1回だけ掛ける（頼んだ側のモジュールの規則も掛かるよう、読み込みでは変換していない）
+		return self::convertStrings($resultantLanguageString, $module, $userSelectedLanguage);
 	}
 
 	/**
@@ -308,8 +333,7 @@ function vtranslate($key, $moduleName = '') {
 		$formattedString = call_user_func_array('vsprintf', array($formattedString, $args));
 	}
 
-	$formattedString = Settings_LanguageConverter_Module_Model::convertTranslate($formattedString, $moduleName);
-
+	// 文言変更は getTranslatedString で掛け済み。ここで重ねて掛けない
 	return $formattedString;
 }
 

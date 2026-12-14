@@ -54,6 +54,7 @@ class Settings_LanguageConverter_Record_Model extends Settings_Vtiger_Record_Mod
         $fieldValue = $this->get($fieldName);
         switch ($fieldName) {
         case 'modulename' :
+        case 'language' :
             $fieldValue = vtranslate($fieldValue,  $this->module->getParentName().':'.$this->module->getName());
             break;
         default :

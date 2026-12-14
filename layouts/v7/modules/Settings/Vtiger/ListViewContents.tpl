@@ -81,7 +81,12 @@
 											{assign var=LISTVIEW_HEADERNAME value=$LISTVIEW_HEADER->get('name')}
 											{assign var=LAST_COLUMN value=$LISTVIEW_HEADER@last}
 											<td class="listViewEntryValue textOverflowEllipsis {$WIDTHTYPE}" width="{$WIDTH}%" nowrap>
-												{vtranslate($LISTVIEW_ENTRY->getDisplayValue($LISTVIEW_HEADERNAME), $QUALIFIED_MODULE)}
+												{* 文言変更の一覧は保存した値をそのまま出す（vtranslate を通すと規則で変換された値が出る #490） *}
+												{if $QUALIFIED_MODULE eq 'Settings:LanguageConverter'}
+													{$LISTVIEW_ENTRY->getDisplayValue($LISTVIEW_HEADERNAME)}
+												{else}
+													{vtranslate($LISTVIEW_ENTRY->getDisplayValue($LISTVIEW_HEADERNAME), $QUALIFIED_MODULE)}
+												{/if}
 												{if $LAST_COLUMN && $LISTVIEW_ENTRY->getRecordLinks()}
 													</td>
 												{/if}

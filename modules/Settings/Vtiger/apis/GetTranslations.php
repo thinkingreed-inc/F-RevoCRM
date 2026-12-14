@@ -96,7 +96,8 @@ class Settings_Vtiger_GetTranslations_Api extends Vtiger_GetTranslations_Api {
             $translations = array();
 
             // Vtiger共通翻訳を常に含める
-            $commonStrings = Vtiger_Language_Handler::getModuleStringsFromFile($language, 'Vtiger');
+            // 文言変更は対象モジュールの規則で掛ける（modules/Vtiger/apis/GetTranslations.php と同じ）
+            $commonStrings = Vtiger_Language_Handler::getModuleStringsFromFile($language, 'Vtiger', 'Settings:'.$moduleName);
             if (!empty($commonStrings['languageStrings'])) {
                 $translations['Vtiger'] = $commonStrings['languageStrings'];
             }

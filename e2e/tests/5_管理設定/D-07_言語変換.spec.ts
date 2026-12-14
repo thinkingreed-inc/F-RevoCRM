@@ -14,22 +14,17 @@ import { url } from "../../utils/util";
  * 追加 → 編集 → 削除 を直列で検証し、最後に必ず削除して原状復帰する
  * (共有環境に副作用を残さない)。
  *
- * 【行の特定は必ず after_string(変換後)で行う理由 — 重要】
- * この一覧の各セルは ListViewContents.tpl の {vtranslate(...)} を通して描画される。
- * vtranslate() は LanguageHandler 経由で Settings_LanguageConverter_Module_Model::convertTranslate()
- * を呼び、登録済みの全ルールを preg_replace で適用する。つまり「変換前(before_string)」の
- * 文言はそのルール自身によって「変換後(after_string)」へ置換されてしまい、一覧の
- * before カラムには before の文字列は決して現れず after の文字列が表示される
- * (DB 上は before_string に before が正しく保存されている。表示だけが変換される)。
- *
- * したがって:
- *   - 行の特定・存在確認は after_string の文言だけで行う(before は表示されない)。
- *   - 「同じ行に before も表示される」ことは原理上あり得ないので確認しない。
+ * 【行の特定は after_string(変換後)で行う】
+ * 一覧は保存した before_string / after_string をそのまま表示する(#490)。
+ * 以前は ListViewContents.tpl の {vtranslate(...)} を通していたため、before の文言が
+ * そのルール自身で after へ変換されて表示されていた。再発を検出するため、
+ * 行に before の文言も表示されていることを確認する。
+ *   - 行の特定・存在確認は after_string の文言で行う(after は before を含まないので一意になる)。
  *   - 削除対象の特定も、その時点で有効な after_string(追加後は afterAdd、編集後は afterEdit)で行う。
  *
  * 【実画面での変換確認】
- * 上記のとおり一覧の表示自体も変換されるが、それだけでは「業務画面の文言が変わるか」を
- * 担保できないため、実在ラベルを対象にしたルールを作って実画面で確認するテストも持つ。
+ * 一覧の確認だけでは「業務画面の文言が変わるか」を担保できないため、
+ * 実在ラベルを対象にしたルールを作って実画面で確認するテストも持つ。
  * 対象は **キャンペーン(Campaigns)** に限定する(対象モジュールを common にすると
  * 全画面に影響し、並列実行中の他 spec を巻き込むため)。「キャンペーン」は
  * 他の spec がセレクタに使っていない文言なので副作用が小さい。
@@ -45,7 +40,6 @@ test.describe.serial("管理: 文言変更 (LanguageConverter)", () => {
   const afterEdit = `e2eafteredit${token}`;
 
   // データ行(アクションセルを持つ tr)を after_string の文言で特定する。
-  // (before の文言はルール自身の変換で表示されないため使えない)
   const rowByAfter = (page: Page, afterText: string): Locator =>
     page
       .locator("tr.listViewEntries")
@@ -87,9 +81,10 @@ test.describe.serial("管理: 文言変更 (LanguageConverter)", () => {
     await saveAndSettle(page, form(page).locator('button[name="saveButton"]'));
 
     // リロードしても追加したルールが一覧に残っていること。
-    // after_string で一意特定する(before は変換されて表示されないため使わない)。
+    // 変更前の文言は、ルール自身で変換されずにそのまま表示されること(#490)。
     await gotoSettings(page, params);
     await expect(rowByAfter(page, afterAdd)).toHaveCount(1);
+    await expect(rowByAfter(page, afterAdd)).toContainText(beforeAdd);
   });
 
   test("文言変更ルールの編集", async ({ page }) => {
@@ -110,12 +105,12 @@ test.describe.serial("管理: 文言変更 (LanguageConverter)", () => {
     await saveAndSettle(page, form(page).locator('button[name="saveButton"]'));
 
     // リロードして編集内容が反映されていること。
-    // before は不変だが、一覧では新しい after(afterEdit)へ変換表示されるため、
-    // 行の特定・確認はいずれも afterEdit で行う。旧 after(afterAdd)は表示されない。
+    // 行の特定は新しい after(afterEdit)で行う。旧 after(afterAdd)は表示されない。
     // 注: afterAdd は afterEdit の部分文字列ではない(afterEdit は before/after に "edit" を挟む)
     //     ため、afterEdit で絞った行が afterAdd 由来と混同されることはない。
     await gotoSettings(page, params);
     await expect(rowByAfter(page, afterEdit)).toHaveCount(1);
+    await expect(rowByAfter(page, afterEdit)).toContainText(beforeAdd);
     await expect(rowByAfter(page, afterAdd)).toHaveCount(0);
   });
 
@@ -174,7 +169,7 @@ test.describe.serial("管理: 文言変更 (LanguageConverter)", () => {
       await saveAndSettle(page, form(page).locator('button[name="saveButton"]'));
       ruleAdded = true;
 
-      // 一覧にルールが載ったこと(表示は after 側になる)
+      // 一覧にルールが載ったこと
       await gotoSettings(page, params);
       await expect(rowByAfter(page, afterText)).toHaveCount(1, {
         timeout: 20000,
@@ -186,6 +181,11 @@ test.describe.serial("管理: 文言変更 (LanguageConverter)", () => {
         page.locator("body"),
         "ルール適用後は変換後の文言が表示されること"
       ).toContainText(afterText, { timeout: 20000 });
+      // 変更後の文言は変更前の文言を含むので、規則が2回以上掛かると "E2EE2Eキャンペーン…" になる
+      await expect(
+        page.locator("body"),
+        "規則は1回だけ掛かること"
+      ).not.toContainText(`E2E${afterText}`);
 
       // === 3. ルールを削除すると元の文言に戻ること ===
       await gotoSettings(page, params);

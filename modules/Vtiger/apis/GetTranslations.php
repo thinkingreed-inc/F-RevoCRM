@@ -77,7 +77,9 @@ class Vtiger_GetTranslations_Api extends Vtiger_Api_Controller {
             $translations = array();
 
             // Vtiger共通翻訳を常に含める
-            $commonStrings = Vtiger_Language_Handler::getModuleStringsFromFile($language, 'Vtiger');
+            // 文言変更は対象モジュールの規則で掛ける。React は Vtiger → Vtiger_JS → モジュールの順に重ねるため、
+            // どの束の値が残っても同じ結果になるよう、共通翻訳にも対象モジュールの規則を掛ける
+            $commonStrings = Vtiger_Language_Handler::getModuleStringsFromFile($language, 'Vtiger', $moduleName);
             if (!empty($commonStrings['languageStrings'])) {
                 $translations['Vtiger'] = $commonStrings['languageStrings'];
             }
