@@ -126,7 +126,6 @@ class Vtiger_Language_Handler {
 	/**
 	 * Function that returns translation strings from file
 	 * 文言変更を1回掛けた値を返す。$contextModule を省略したときは、読み込むファイルのモジュールの規則を掛ける
-	 * @global <array> $languageStrings - language specific string which is used in translations
 	 * @param <String> $module - module Name
 	 * @param <String> $contextModule - 文言変更のモジュール別の規則に使うモジュール名（どの画面から頼まれたか）
 	 * @return <array> - array if module has language strings else returns empty array
@@ -163,6 +162,7 @@ class Vtiger_Language_Handler {
 
 	/**
 	 * 言語ファイルを読み込む（文言変更は掛けない）
+	 * @global <array> $languageStrings - language specific string which is used in translations
 	 * @param <String> $language - en_us etc
 	 * @param <String> $module - module Name
 	 * @return <array> - array if module has language strings else returns empty array

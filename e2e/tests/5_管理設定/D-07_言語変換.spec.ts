@@ -14,12 +14,16 @@ import { url } from "../../utils/util";
  * 追加 → 編集 → 削除 を直列で検証し、最後に必ず削除して原状復帰する
  * (共有環境に副作用を残さない)。
  *
- * 【行の特定は after_string(変換後)で行う】
+ * 【行の特定は必ず after_string(変換後)で行う】
  * 一覧は保存した before_string / after_string をそのまま表示する(#490)。
- * 以前は ListViewContents.tpl の {vtranslate(...)} を通していたため、before の文言が
- * そのルール自身で after へ変換されて表示されていた。再発を検出するため、
- * 行に before の文言も表示されていることを確認する。
- *   - 行の特定・存在確認は after_string の文言で行う(after は before を含まないので一意になる)。
+ * 以前は各セルを ListViewContents.tpl の {vtranslate(...)} に通しており、vtranslate() が
+ * LanguageHandler 経由で Settings_LanguageConverter_Module_Model::convertTranslate() を呼んで
+ * 登録済みの全ルールを preg_replace で適用していた。そのため before の文言がそのルール自身で
+ * after へ置換され、before カラムに before が表示されなかった
+ * (DB 上の before_string は正しく保存されており、表示だけが変換されていた)。
+ * 再発を検出するため、行に before の文言も表示されていることを確認する。
+ *   - 行の特定・存在確認は after_string の文言で行う(before は編集の前後で変わらないため、
+ *     追加後と編集後の行を区別できるのは after だけ)。
  *   - 削除対象の特定も、その時点で有効な after_string(追加後は afterAdd、編集後は afterEdit)で行う。
  *
  * 【実画面での変換確認】
@@ -40,6 +44,7 @@ test.describe.serial("管理: 文言変更 (LanguageConverter)", () => {
   const afterEdit = `e2eafteredit${token}`;
 
   // データ行(アクションセルを持つ tr)を after_string の文言で特定する。
+  // (before は編集の前後で同じなので、行の区別には使えない)
   const rowByAfter = (page: Page, afterText: string): Locator =>
     page
       .locator("tr.listViewEntries")
@@ -105,7 +110,7 @@ test.describe.serial("管理: 文言変更 (LanguageConverter)", () => {
     await saveAndSettle(page, form(page).locator('button[name="saveButton"]'));
 
     // リロードして編集内容が反映されていること。
-    // 行の特定は新しい after(afterEdit)で行う。旧 after(afterAdd)は表示されない。
+    // before は不変なので、行の特定は新しい after(afterEdit)で行う。旧 after(afterAdd)は表示されない。
     // 注: afterAdd は afterEdit の部分文字列ではない(afterEdit は before/after に "edit" を挟む)
     //     ため、afterEdit で絞った行が afterAdd 由来と混同されることはない。
     await gotoSettings(page, params);
