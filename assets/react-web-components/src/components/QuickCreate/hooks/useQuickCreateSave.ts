@@ -160,7 +160,9 @@ export function useQuickCreateSave(
 
         // フォームデータ追加（空値・false値は除外。ただし編集では空文字の項目も送信する）
         Object.entries(processedData).forEach(([key, value]) => {
-          if (isEdit && value === "") {
+          // 公開設定は空で送るとサーバーが担当者の共有設定で補完し、非公開が公開に
+          // 変わり得るため、空のときは送信せず既存値を保持する
+          if (isEdit && value === "" && key !== "visibility") {
             bodyParams.append(key, "");
             return;
           }

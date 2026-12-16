@@ -49,6 +49,28 @@ describe("useQuickCreateSave", () => {
       },
     );
 
+    it.each(["Events", "Calendar"])(
+      "%s の公開設定が空のときは送信しない（非公開が公開に変わるのを防ぐため）",
+      async (module) => {
+        const body = await saveAndGetBody(module, {
+          record: "100",
+          subject: "テスト活動",
+          visibility: "",
+        });
+
+        expect(body.has("visibility")).toBe(false);
+      }
+    );
+
+    it("公開設定に値があるときは送信する", async () => {
+      const body = await saveAndGetBody("Events", {
+        record: "100",
+        visibility: "Private",
+      });
+
+      expect(body.get("visibility")).toBe("Private");
+    });
+
     it("値が未取得（null / undefined）の項目は送信しない", async () => {
       const body = await saveAndGetBody("Events", {
         record: "100",
