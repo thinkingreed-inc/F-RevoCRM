@@ -94,6 +94,9 @@ export function useQuickCreateSave(
 
         // Calendar/Events用の日時フィールド変換
         const isCalendarModule = module === "Calendar" || module === "Events";
+        // record がある場合は既存レコードの編集。サーバーは送信されなかった項目の
+        // 既存値を保持するため、編集では空にした項目も空として送信する必要がある
+        const isEdit = !!formData.record;
         let processedData = syncJoditEditorFormData(
           module,
           formData,
@@ -155,8 +158,12 @@ export function useQuickCreateSave(
           }
         }
 
-        // フォームデータ追加（空値・false値は除外）
+        // フォームデータ追加（空値・false値は除外。ただし編集では空文字の項目も送信する）
         Object.entries(processedData).forEach(([key, value]) => {
+          if (isEdit && value === "") {
+            bodyParams.append(key, "");
+            return;
+          }
           // undefined, null, 空文字, falseは送信しない（ただし0は送信する）
           if (
             value !== undefined &&
