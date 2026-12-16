@@ -9,7 +9,7 @@ const mockFetch = vi.fn();
  */
 async function saveAndGetBody(
   module: string,
-  formData: Record<string, unknown>
+  formData: Record<string, unknown>,
 ): Promise<URLSearchParams> {
   const { result } = renderHook(() => useQuickCreateSave(module));
   await act(async () => {
@@ -46,7 +46,7 @@ describe("useQuickCreateSave", () => {
         });
 
         expect(body.get(fieldName)).toBe("");
-      }
+      },
     );
 
     it("値が未取得（null / undefined）の項目は送信しない", async () => {
