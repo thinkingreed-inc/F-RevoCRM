@@ -59,7 +59,7 @@ describe("useQuickCreateSave", () => {
         });
 
         expect(body.has("visibility")).toBe(false);
-      }
+      },
     );
 
     it("公開設定に値があるときは送信する", async () => {
