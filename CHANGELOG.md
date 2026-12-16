@@ -42,8 +42,8 @@
 This release contains security fixes. We recommend updating as soon as possible.
 
 ## 謝辞 / Acknowledgements
-脆弱性をご報告いただいた kta1kri さんに感謝いたします。
-Thanks to kta1kri for reporting the vulnerabilities.
+脆弱性をご報告いただいた [kta1kri](https://github.com/kta1kri) さんに感謝いたします。
+Thanks to [kta1kri](https://github.com/kta1kri) for reporting the vulnerabilities.
 
 **Full Changelog**: https://github.com/thinkingreed-inc/F-RevoCRM/compare/v8.1.0...v8.1.1
 
