@@ -427,34 +427,20 @@ Vtiger.Class('Settings_LayoutEditor_Js', {
 			});
 	},
 	registerHeaderSummaryDependency: function (container, fieldContainer) {
-		var thisInstance = this;
 		container.find('input[name="headerfield"], input[name="summaryfield"]').on('change', function (e) {
 			var currentElement = jQuery(e.currentTarget);
-			if (typeof currentElement.attr('readonly') != "undefined") {
-				return;
-			}
-			var fieldName = container.find('[name="fieldname"]').val();
 			var currentFlagName = currentElement.attr('name');
 			var dependentFlagName = 'headerfield';
 			if (currentFlagName === dependentFlagName) {
 				dependentFlagName = 'summaryfield';
 			}
+			var dependentElement = container.find('input[type="checkbox"][name="'+dependentFlagName+'"]');
 			if (currentElement.is(':checked')) {
-				container.find('input[type="checkbox"][name="'+dependentFlagName+'"]')
-						.prop('checked', false).attr('readonly', 'readonly')
+				dependentElement.prop('checked', false).attr('readonly', 'readonly')
 						.removeClass('cursorPointer').addClass('cursorPointerNotAllowed');
-			} else {
-				if (dependentFlagName === 'headerfield') {
-					if (thisInstance.nameFields.indexOf(fieldName) === -1) {
-						container.find('input[type="checkbox"][name="'+dependentFlagName+'"]')
-								.removeAttr('readonly', 'readonly').removeClass('cursorPointerNotAllowed')
-								.addClass('cursorPointer');
-					}
-				} else {
-					container.find('input[type="checkbox"][name="'+dependentFlagName+'"]')
-							.removeAttr('readonly', 'readonly').removeClass('cursorPointerNotAllowed')
-							.addClass('cursorPointer');
-				}
+			} else if (dependentElement.data('optionDisabled') != 1) {
+				// もともと切り替えられない方（名前の項目など）は押せるようにしない
+				dependentElement.removeAttr('readonly').removeClass('cursorPointerNotAllowed').addClass('cursorPointer');
 			}
 		}).filter(':checked').trigger('change');
 	},
@@ -477,14 +463,23 @@ Vtiger.Class('Settings_LayoutEditor_Js', {
 					data.find('input[name="quickcreate"]').removeClass('cursorPointer').addClass('cursorPointerNotAllowed');
 				}
 				data.find('input[name="presence"]').attr('checked', true).attr('readonly', 'readonly');
-				data.find('#fieldPresence').bootstrapSwitch('toggleReadonly', true);
+				// toggleReadonly は引数を見ずに入れ替えるため使わない
+				data.find('#fieldPresence').bootstrapSwitch('readonly', true);
 			} else {
+				// もともと切り替えられないクイック作成・表示は押せるようにしない
+				var quickCreate = data.find('input[type="checkbox"][name="quickcreate"]');
 				if (data.find('input[name="isquickcreatesupported"]').val()) {
-					data.find('input[name="quickcreate"]').removeAttr('readonly');
-					data.find('input[name="quickcreate"]').removeClass('cursorPointerNotAllowed').addClass('cursorPointer');
+					if (quickCreate.data('optionDisabled') == 1) {
+						var savedQuickCreate = data.find('input[type="hidden"][name="quickcreate"]').val();
+						quickCreate.prop('checked', savedQuickCreate == '0' || savedQuickCreate == '2');
+					} else {
+						quickCreate.removeAttr('readonly').removeClass('cursorPointerNotAllowed').addClass('cursorPointer');
+					}
 				}
-				data.find('input[name="presence"]').removeAttr('readonly');
-				data.find('#fieldPresence').bootstrapSwitch('toggleReadonly');
+				if (data.find('#fieldPresence').data('optionDisabled') != 1) {
+					data.find('input[name="presence"]').removeAttr('readonly');
+					data.find('#fieldPresence').bootstrapSwitch('readonly', false);
+				}
 			}
 		})
 		data.find('input[type="checkbox"]').on('click', function (e) {
@@ -858,10 +853,15 @@ Vtiger.Class('Settings_LayoutEditor_Js', {
 			form.find('[name="fieldLabel"]').attr('data-rule-illegal', "true");
 			form.find('.blankValueUi').closest('.form-group').removeClass('hide');
 			form.find('.defaultValueUi').closest('.form-group').removeClass('hide');
-			form.find('input[type="checkbox"][name="mandatory"]').removeClass('cursorPointerNotAllowed').removeAttr('readonly', 'readonly');
-			form.find('input[type="checkbox"][name="headerfield"]').removeClass('cursorPointerNotAllowed').removeAttr('readonly', 'readonly');
-			form.find('input[type="checkbox"][name="masseditable"]').removeClass('cursorPointerNotAllowed').removeAttr('readonly', 'readonly');
-			form.find('input[type="checkbox"][name="masseditable"]').attr('checked', 'checked');
+			if (!form.find('input[name="fieldid"]').val()) {
+				form.find('input[type="checkbox"][name="mandatory"]').removeClass('cursorPointerNotAllowed').removeAttr('readonly', 'readonly');
+				form.find('input[type="checkbox"][name="headerfield"]').removeClass('cursorPointerNotAllowed').removeAttr('readonly', 'readonly');
+				form.find('input[type="checkbox"][name="summaryfield"]').removeClass('cursorPointerNotAllowed').removeAttr('readonly', 'readonly');
+				form.find('input[type="checkbox"][name="masseditable"]').removeClass('cursorPointerNotAllowed').removeAttr('readonly', 'readonly');
+				form.find('input[type="checkbox"][name="masseditable"]').attr('checked', 'checked');
+				// 関連一覧に表示と主要項目に表示の連動をかけ直す
+				form.find('input[type="checkbox"][name="headerfield"], input[type="checkbox"][name="summaryfield"]').filter(':checked').trigger('change');
+			}
 
 			if (typeof maxlengthValue === 'undefined')
 				maxlengthValue = "255";
