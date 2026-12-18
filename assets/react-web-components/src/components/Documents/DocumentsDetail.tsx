@@ -10,7 +10,7 @@ interface DocumentsDetailProps {
 export const DocumentsDetail: React.FC<DocumentsDetailProps> = ({
   recordId,
 }) => {
-  const { document: doc, isLoading } = useDocumentDetail(recordId);
+  const { document: doc, isLoading, reload } = useDocumentDetail(recordId);
 
   const handleBack = () => {
     window.location.href = "index.php?module=Documents&view=List";
@@ -23,6 +23,7 @@ export const DocumentsDetail: React.FC<DocumentsDetailProps> = ({
           document={doc}
           isLoading={isLoading}
           onBack={handleBack}
+          onReload={() => reload({ silent: true })}
         />
       </div>
     </TranslationProvider>

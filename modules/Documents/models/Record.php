@@ -259,8 +259,9 @@ class Documents_Record_Model extends Vtiger_Record_Model {
 		}
 
 		// 分割アップロードで結合したファイルは1リクエストの上限を超えるのが前提。
-		// 合計サイズは ChunkUpload API 側で検証済みなのでここでは検証しない
-		if (!empty($file['chunk_upload'])) {
+		// 合計サイズは ChunkUpload API 側で検証済みなのでここでは検証しない。
+		// Office（WebDAV）からの保存も同様に、受信時に上限を確認済み
+		if (!empty($file['chunk_upload']) || !empty($file['webdav'])) {
 			return;
 		}
 
@@ -291,6 +292,33 @@ class Documents_Record_Model extends Vtiger_Record_Model {
 	}
 
 	/**
+	 * Office で編集中のドキュメントのファイルを、画面から差し替えさせない
+	 *
+	 * 差し替えても、Office で保存した時点で上書きされて画面からの版が埋もれるため止める。
+	 * Office（WebDAV）からの保存はロックを持った状態で届くので対象外。
+	 * 項目値だけの更新（ファイルを選んでいない）も止めない。
+	 *
+	 * @throws Exception ロック中にファイルを差し替えようとした場合
+	 */
+	protected function assertNotLockedByOffice() {
+		$recordId = $this->getId();
+		if (empty($recordId) || !isset($_FILES['filename']) || !is_array($_FILES['filename'])) {
+			return;
+		}
+		$file = $_FILES['filename'];
+		if (!empty($file['webdav']) || empty($file['name']) || is_array($file['name'])
+				|| (isset($file['error']) && (int) $file['error'] !== UPLOAD_ERR_OK)) {
+			return;
+		}
+		require_once 'modules/Documents/utils/OfficeEdit.php';
+		$lock = Documents_OfficeEdit::getActiveLock($recordId);
+		if ($lock !== null) {
+			$name = $lock['user_name'] !== '' ? $lock['user_name'] : $lock['owner'];
+			throw new Exception(vtranslate('LBL_OFFICE_LOCKED_REPLACE_DENIED', 'Documents', $name));
+		}
+	}
+
+	/**
 	 * レコードを保存する
 	 *
 	 * 保存前後の項目値を比較し、変更内容を監査ログ（変更履歴）に記録する。
@@ -306,6 +334,9 @@ class Documents_Record_Model extends Vtiger_Record_Model {
 
 		// アップロード失敗時はレコードを作らずにエラーを返す
 		$this->validateUploadedFile();
+
+		// Office で編集中（WebDAV のロック中）は画面からの差し替えを止める
+		$this->assertNotLockedByOffice();
 
 		$recordId = $this->getId();
 		$isUpdate = !empty($recordId);
