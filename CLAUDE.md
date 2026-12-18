@@ -72,6 +72,22 @@ F-RevoCRM は vtiger ベースの PHP 製 CRM。`modules/` 配下に機能モジ
   - `CHARSET=utf8mb4` だけだと、MySQL 8 では既定の `utf8mb4_0900_ai_ci` になる。既存のテーブル（`utf8mb4_general_ci`。`20260917072813_convert_all_tables_to_utf8mb4.php` で揃えた）と文字列で JOIN すると「Illegal mix of collations」になる。
   - `CHARSET=utf8`（utf8mb3）は使わない。4 バイト文字（絵文字・一部の人名漢字）を保存できない。
 
+### セキュリティ（脆弱性対策）
+
+詳細は **`SECURITY_CODING.md`**。リクエスト・SQL・権限・出力・ファイル・トークンに触れるコードを書くとき、またはコードをレビューするときは、必ず読んでから行う。対象は新規・変更したコードだけ。要点は次のとおり。
+
+- **外から来る値は信用しない**。DB に保存済みの値・保存済みの定義・設定値も同じ扱い（Webservice・インポート経由で入る）。判定は許可リストで行い、判定できなければ拒否する
+- **既存コードより規約を優先する**。vtiger から引き継いだコードは時期によって書き方がさまざまで、現在の対策を満たしているとは限らない
+- **入口**: WebUI の認証・CSRF・権限確認を通るのは `public/index.php` だけ。`public/` に PHP やファイルの書き込み先を足さない。ポータル・Webform・ShortURL・cron・ワークフローは管理者として動き、権限判定が素通りする
+- **入力**: `$request->get()` は配列を返すことがあり、HTML 本文向けに purify されているだけ。リクエストを丸ごとモデルに入れない
+- **SQL**: 値は `pquery` のプレースホルダで渡す。識別子・ORDER BY・LIMIT・結合子は `(int)` か許可リストで決める。エスケープして連結しない
+- **認可**: `checkPermission` は false を返さず例外を投げる。WebUI はモジュール単位の権限を見ないので `checkPermission` を空にしない。判定と処理のモジュール名を同じ値から取る。レコード ID は、所属モジュール（`getSalesEntityType`）とレコード単位の `isPermitted` を確かめる。一覧・件数・集計の SQL は QueryGenerator か `getNonAdminAccessControlQuery` で共有設定を反映する。Documents はフォルダ権限（`Documents_FolderPermission`）も確かめる。apis / webservice / ポータルなど別の入口でも同じ判定を通す
+- **CSRF**: 状態を変える処理は `validateRequest` で `validateWriteAccess()` を呼ぶ。mode 分岐は読み取り mode を許可リストにする。Settings の Action も同じ。`fetch()` と JS で作った form にはトークンが自動で付かないので自分で付ける
+- **XSS**: Smarty は自動エスケープしない。`decode_html` / `vtranslate` の後は `|escape` か `vtlib_purify` を通す。インラインのイベント属性に値を埋め込まない。JS は `.text()` か `app.helper.purifyContent()`（本文のみ。属性値は `.attr()` で設定）を使い、`app.helper` の通知・ダイアログは HTML として描画される前提で扱う
+- **ファイル**: パス・ファイル名はクライアントから受け取らず、ID から引き直す。アップロードは中身で判定し、拡張子はサーバが付ける
+- **秘密値**: `random_bytes` で作り、`hash_equals` で比較する。既存の可逆変換（`Encryption` など）は暗号ではない。秘密値は git 管理外の `config.inc.php` にだけ置く
+- **テスト**: 脆弱性を修正したら回帰テストを付ける。拒否されるケースと正常に通るケースを対で書く
+
 ## Do / Don't
 
 ### Do
@@ -80,6 +96,6 @@ F-RevoCRM は vtiger ベースの PHP 製 CRM。`modules/` 配下に機能モジ
 - 1 目的 1 コミット。コミット・PR・Issue は日本語で書く
 
 ### Don't
-- **コア由来を直接改変しない**: `vtlib/` / `includes/` / `modules/Vtiger/`（アップグレードで上書き・フォールバック元のため）
+- **コア由来を直接改変しない**: `vtlib/` / `includes/` / `modules/Vtiger/`（アップグレードで上書き・フォールバック元のため）。脆弱性の修正に限っては例外とする。その場合も、呼び出し側で守れないかを先に検討し、改変は最小限にして、理由をコミットと PR に書く
 - `config*.php` の秘匿値をコミットしない
 - **テスト・ビルド系コマンド（`phpunit` / `vitest` / `npm run build` 等）は、実行前に同じプロセスが動いていないか確認**してから実行する
