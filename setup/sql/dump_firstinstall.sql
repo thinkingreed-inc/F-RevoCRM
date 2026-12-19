@@ -11710,7 +11710,7 @@ CREATE TABLE `vtiger_shorturls` (
   `handler_path` varchar(400) DEFAULT NULL,
   `handler_class` varchar(100) DEFAULT NULL,
   `handler_function` varchar(100) DEFAULT NULL,
-  `handler_data` varchar(255) DEFAULT NULL,
+  `handler_data` text DEFAULT NULL,
   `onetime` int DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `uid` (`uid`)
