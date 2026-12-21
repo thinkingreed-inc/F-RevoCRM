@@ -866,7 +866,8 @@ class Reports_Record_Model extends Vtiger_Record_Model {
 		$tmpDir = vglobal('tmp_dir');
 
 		$tempFileName = tempnam($rootDirectory.$tmpDir, 'xlsx');
-		$fileName = decode_html($this->getName()).'.xlsx';
+		// 標準レポート名は翻訳キーで保存されているため、画面表示と同じく翻訳してからファイル名にする
+		$fileName = decode_html(vtranslate($this->getName(), 'Reports')).'.xlsx';
 		$reportRun->writeReportToExcelFile($tempFileName, $advanceFilterSql);
 
 		if(isset($_SERVER['HTTP_USER_AGENT']) && strpos($_SERVER['HTTP_USER_AGENT'], 'MSIE')) {
@@ -876,7 +877,7 @@ class Reports_Record_Model extends Vtiger_Record_Model {
 
 		header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 		header('Content-Length: '.@filesize($tempFileName));
-		header('Content-Disposition: attachment; filename="'.$fileName.'"');
+		header('Content-Disposition: attachment; '.Reports_ExportFileName_Helper::buildContentDisposition($fileName));
 
 		$fp = fopen($tempFileName, 'rb');
 		fpassthru($fp);
@@ -895,7 +896,8 @@ class Reports_Record_Model extends Vtiger_Record_Model {
 
 		$tempFileName = tempnam($rootDirectory.$tmpDir, 'csv');
 		$reportRun->writeReportToCSVFile($tempFileName, $advanceFilterSql);
-		$fileName = decode_html($this->getName());
+		// 標準レポート名は翻訳キーで保存されているため、画面表示と同じく翻訳してからファイル名にする
+		$fileName = decode_html(vtranslate($this->getName(), 'Reports')).'.csv';
 
 		if(isset($_SERVER['HTTP_USER_AGENT']) && strpos($_SERVER['HTTP_USER_AGENT'],'MSIE')) {
 			header('Pragma: public');
@@ -908,8 +910,7 @@ class Reports_Record_Model extends Vtiger_Record_Model {
 		header('Content-type: text/csv; charset=UTF-8');
 //		header('Transfer-Encoding: chuncked');
 		header('Content-Length: '.@filesize($tempFileName));
-//		header('Content-disposition: attachment; filename="'.$fileName.'"');
-		header('Content-Disposition: attachment; filename="'.$fileName.'.csv";filename*=UTF-8\'ja\''.urlencode($fileName).".csv");
+		header('Content-Disposition: attachment; '.Reports_ExportFileName_Helper::buildContentDisposition($fileName));
 		// UTF-8 Byte Order Mark - BOM (Source : http://stackoverflow.com/questions/4348802/how-can-i-output-a-utf-8-csv-in-php-that-excel-will-read-properly)
 //		echo "\xEF\xBB\xBF";
 
