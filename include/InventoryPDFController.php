@@ -930,8 +930,9 @@ class Vtiger_InventoryPDFController {
 			$preTotal -= $relatedProducts[1]['final_details']['tax_totalamount'];
 		}
 		$tax = $relatedProducts[1]['final_details']['tax_totalamount'];
+		$shTax = $relatedProducts[1]['final_details']['shtax_totalamount'] ?? 0;
 		$adjustment = $relatedProducts[1]['final_details']['adjustment'];
-		$currencyField = new CurrencyField($preTotal + $tax + $adjustment);
+		$currencyField = new CurrencyField($preTotal + $tax + $shTax + $adjustment);
 		$total = $currencyField->getDisplayValueWithSymbol();
 
 		return $total;
