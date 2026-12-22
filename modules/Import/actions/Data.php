@@ -229,6 +229,27 @@ class Import_Data_Action extends Vtiger_Action_Controller {
 		$this->setFailureReason($languageKey);
 	}
 
+	/**
+	 * CSV に値がある参照項目が解決できずに空になり、ごみ箱にある参照先を上書きするか確認する
+	 * 参照先を復元しても関連が戻らなくなるため、該当すれば true を返す
+	 * CSV が空欄の項目は空にする指定なので対象外。完全に削除された参照先は関連がすでに失効しているため対象外
+	 * @param array $csvFieldData 変換前の値
+	 * @param array $fieldData    変換後の値
+	 */
+	public function clearsDeletedReference($baseRecordModel, $csvFieldData, $fieldData, $moduleFields) {
+		foreach ((array)$fieldData as $fieldName => $fieldValue) {
+			$fieldInstance = $moduleFields[$fieldName];
+			if (!$fieldInstance || $fieldInstance->getFieldDataType() != 'reference' || !empty($fieldValue) || trim($csvFieldData[$fieldName]) === '') {
+				continue;
+			}
+			$referenceId = $baseRecordModel->get($fieldName);
+			if (!empty($referenceId) && Vtiger_Util_Helper::checkRecordExistance($referenceId) == 1) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public function updateImportStatus($entryId, $entityInfo) {
 		$adb = PearDatabase::getInstance();
 		$recordId = null;
@@ -403,13 +424,18 @@ class Import_Data_Action extends Vtiger_Action_Controller {
 
 							if ($mergeType == Import_Utils_Helper::$AUTO_MERGE_OVERWRITE) {
 								try {
+									$csvFieldData = $fieldData;
 									$fieldData = $this->transformForImport($fieldData, $moduleMeta, $cache);
-									$fieldData['id'] = $baseEntityId;
-									$entityInfo = $this->importRecord($fieldData, 'update');
-									if ($entityInfo) {
-										$entityIdComponents = vtws_getIdComponents($entityInfo['id']);
-										$createdRecords[] = $entityIdComponents[1];
-										$mergedRecords[] = $entityIdComponents[1];
+									if ($this->clearsDeletedReference($baseRecordModel, $csvFieldData, $fieldData, $moduleFields)) {
+										$entityInfo = array('id' => null, 'status' => self::$IMPORT_RECORD_FAILED);
+									} else {
+										$fieldData['id'] = $baseEntityId;
+										$entityInfo = $this->importRecord($fieldData, 'update');
+										if ($entityInfo) {
+											$entityIdComponents = vtws_getIdComponents($entityInfo['id']);
+											$createdRecords[] = $entityIdComponents[1];
+											$mergedRecords[] = $entityIdComponents[1];
+										}
 									}
 								} catch (ImportException $e) {
 									$entityInfo['status'] = self::$IMPORT_RECORD_SKIPPED;
@@ -445,9 +471,12 @@ class Import_Data_Action extends Vtiger_Action_Controller {
 								}
 
 								try {
+									$csvFieldData = $filteredFieldData;
 									$filteredFieldData = $this->transformForImport($filteredFieldData, $moduleMeta, $cache, $fillDefault, $mandatoryValueChecks);
 									$filteredFieldData['id'] = $baseEntityId;
-									if ($userPriviligesModel->hasModuleActionPermission($tabId, 'EditView')) {
+									if ($this->clearsDeletedReference($baseRecordModel, $csvFieldData, $filteredFieldData, $moduleFields)) {
+										$entityInfo = array('id' => null, 'status' => self::$IMPORT_RECORD_FAILED);
+									} elseif ($userPriviligesModel->hasModuleActionPermission($tabId, 'EditView')) {
 										$entityInfo = $this->importRecord($filteredFieldData, 'revise');
 										if ($entityInfo) {
 											$entityIdComponents = vtws_getIdComponents($entityInfo['id']);
