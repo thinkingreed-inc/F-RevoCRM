@@ -27,12 +27,17 @@ require_once dirname(__DIR__, 3) . '/tests/Support/DocumentsTestCase.php';
  * 一時テーブルに理由列があるときだけ書き込む。理由列の有無で挙動が分かれること、
  * 各分岐が仕様の理由（言語キー）を設定すること、行をまたいで理由が残らないことを確かめる。
  *
+ * 参照先がごみ箱にある行 (#2029) は、createRecords() を通して既存レコードが変わらないことも確かめる。
+ *
  * 検証用の一時テーブルは IMPORT_ID の1本だけを作り、tearDown で消す。
  */
 final class ImportFailureReasonTest extends DocumentsTestCase
 {
     /** 既存のインポート履歴と衝突しない ID */
     private const IMPORT_ID = 990001;
+
+    /** @var list<int> テストで作ったレコード（tearDown で消す） */
+    private array $recordIds = [];
 
     public static function setUpBeforeClass(): void
     {
@@ -49,6 +54,7 @@ final class ImportFailureReasonTest extends DocumentsTestCase
     protected function tearDown(): void
     {
         $this->dropTable();
+        $this->deleteRecords();
         parent::tearDown();
     }
 
@@ -352,6 +358,174 @@ final class ImportFailureReasonTest extends DocumentsTestCase
             vtranslate('LBL_IMPORT_REASON_UNKNOWN', 'Import'),
             $this->db->query_result($result, 0, 'import_failure_reason')
         );
+    }
+
+    // ---- 参照先がごみ箱にある行 (#2029) --------------------------------------
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function mergeTypeProvider(): array
+    {
+        return [
+            '上書き' => ['AUTO_MERGE_OVERWRITE'],
+            'マージ' => ['AUTO_MERGE_MERGEFIELDS'],
+        ];
+    }
+
+    #[DataProvider('mergeTypeProvider')]
+    public function test_参照先がごみ箱にあれば失敗にして既存レコードを更新しない(string $mergeType): void
+    {
+        [$potentialId, $contactId, $contactName] = $this->createPotentialWithContact();
+        \Vtiger_Record_Model::getInstanceById($contactId, 'Contacts')->delete();
+
+        $status = $this->importPotential($mergeType, $contactName);
+
+        $this->assertSame(Import_Data_Action::$IMPORT_RECORD_FAILED, $status);
+        $this->assertReasonMatches('LBL_IMPORT_REASON_REFERENCE_DELETED', $this->reasonInTable());
+        $this->assertSame([$contactId, 'SPECTEST_BEFORE'], $this->potentialValues($potentialId));
+    }
+
+    #[DataProvider('mergeTypeProvider')]
+    public function test_参照先がごみ箱にあってもCSVが空欄なら失敗にしない(string $mergeType): void
+    {
+        [$potentialId, $contactId] = $this->createPotentialWithContact();
+        \Vtiger_Record_Model::getInstanceById($contactId, 'Contacts')->delete();
+
+        $status = $this->importPotential($mergeType, '');
+
+        $this->assertNotSame(Import_Data_Action::$IMPORT_RECORD_FAILED, $status);
+        $this->assertSame('SPECTEST_AFTER', $this->potentialValues($potentialId)[1]);
+    }
+
+    #[DataProvider('mergeTypeProvider')]
+    public function test_参照先が完全に削除済みなら失敗にしない(string $mergeType): void
+    {
+        [$potentialId, $contactId, $contactName] = $this->createPotentialWithContact();
+        $this->db->pquery('DELETE FROM vtiger_crmentity WHERE crmid = ?', [$contactId]);
+
+        $status = $this->importPotential($mergeType, $contactName);
+
+        $this->assertNotSame(Import_Data_Action::$IMPORT_RECORD_FAILED, $status);
+        $this->assertSame('SPECTEST_AFTER', $this->potentialValues($potentialId)[1]);
+    }
+
+    #[DataProvider('mergeTypeProvider')]
+    public function test_参照先が有効なら関連を残して更新する(string $mergeType): void
+    {
+        [$potentialId, $contactId, $contactName] = $this->createPotentialWithContact();
+
+        $status = $this->importPotential($mergeType, $contactName);
+
+        $this->assertNotSame(Import_Data_Action::$IMPORT_RECORD_FAILED, $status);
+        $this->assertSame([$contactId, 'SPECTEST_AFTER'], $this->potentialValues($potentialId));
+    }
+
+    /**
+     * 顧客担当者と、それを参照する案件を作る
+     *
+     * @return array{int, int, string} 案件ID・顧客担当者ID・顧客担当者の表示名
+     */
+    private function createPotentialWithContact(): array
+    {
+        $contactId = $this->createRecord('Contacts', ['lastname' => 'SPECTEST_CONTACT', 'firstname' => 'TARO']);
+        $potentialId = $this->createRecord('Potentials', [
+            'potentialname' => 'SPECTEST_IMPORT',
+            'closingdate' => '2035-03-31',
+            'sales_stage' => 'Prospecting',
+            'contact_id' => $contactId,
+            'description' => 'SPECTEST_BEFORE',
+        ]);
+        $this->assertSame([$contactId, 'SPECTEST_BEFORE'], $this->potentialValues($potentialId));
+
+        $result = $this->db->pquery('SELECT label FROM vtiger_crmentity WHERE crmid = ?', [$contactId]);
+
+        return [$potentialId, $contactId, (string) $this->db->query_result($result, 0, 'label')];
+    }
+
+    /**
+     * @param array<string,mixed> $fields
+     */
+    private function createRecord(string $module, array $fields): int
+    {
+        $recordModel = \Vtiger_Record_Model::getCleanInstance($module);
+        $recordModel->set('mode', '');
+        $recordModel->set('assigned_user_id', self::ADMIN_USER_ID);
+        foreach ($fields as $name => $value) {
+            $recordModel->set($name, $value);
+        }
+        $recordModel->save();
+        $id = (int) $recordModel->getId();
+        $this->recordIds[] = $id;
+
+        return $id;
+    }
+
+    /** 案件名をマッチング項目にして1行を取り込み、その行の状態を返す */
+    private function importPotential(string $mergeType, string $contactName): int
+    {
+        $row = [
+            'potentialname' => 'SPECTEST_IMPORT',
+            'closingdate' => '2035-03-31',
+            'sales_stage' => 'Prospecting',
+            'contact_id' => $contactName,
+            'description' => 'SPECTEST_AFTER',
+        ];
+        $fields = array_keys($row);
+        $this->db->pquery(
+            'CREATE TABLE ' . $this->tableName() . ' (id INT PRIMARY KEY AUTO_INCREMENT, status INT DEFAULT 0, recordid INT, '
+            . implode(' TEXT, ', $fields) . ' TEXT, import_failure_reason TEXT) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4',
+            []
+        );
+        $this->db->pquery(
+            'INSERT INTO ' . $this->tableName() . ' (' . implode(', ', $fields) . ') VALUES (' . generateQuestionMarks($row) . ')',
+            array_values($row)
+        );
+        $action = new Import_Data_Action([
+            'id' => self::IMPORT_ID,
+            'module' => 'Potentials',
+            'field_mapping' => array_flip($fields),
+            'merge_type' => \Import_Utils_Helper::${$mergeType},
+            'merge_fields' => ['potentialname' => 'potentialname'],
+            'default_values' => [],
+            'lineitem_currency_id' => null,
+            'paging' => false,
+        ], $this->user());
+
+        $action->createRecords();
+
+        $result = $this->db->pquery('SELECT status FROM ' . $this->tableName() . ' WHERE id = 1', []);
+
+        return (int) $this->db->query_result($result, 0, 'status');
+    }
+
+    /**
+     * @return array{int, string} 顧客担当者ID・詳細内容
+     */
+    private function potentialValues(int $potentialId): array
+    {
+        $result = $this->db->pquery(
+            'SELECT p.contact_id, e.description FROM vtiger_potential p
+             INNER JOIN vtiger_crmentity e ON e.crmid = p.potentialid WHERE p.potentialid = ?',
+            [$potentialId]
+        );
+
+        return [
+            (int) $this->db->query_result($result, 0, 'contact_id'),
+            (string) $this->db->query_result($result, 0, 'description'),
+        ];
+    }
+
+    private function deleteRecords(): void
+    {
+        foreach ($this->recordIds as $id) {
+            $this->db->pquery('DELETE FROM vtiger_modtracker_detail WHERE id IN (SELECT id FROM vtiger_modtracker_basic WHERE crmid = ?)', [$id]);
+            $this->db->pquery('DELETE FROM vtiger_modtracker_basic WHERE crmid = ?', [$id]);
+            $this->db->pquery('DELETE FROM vtiger_potential WHERE potentialid = ?', [$id]);
+            $this->db->pquery('DELETE FROM vtiger_contactdetails WHERE contactid = ?', [$id]);
+            $this->db->pquery('DELETE FROM vtiger_crmentity WHERE crmid = ?', [$id]);
+        }
+        $this->recordIds = [];
     }
 
     // ---- getImportDetails() ------------------------------------------------
