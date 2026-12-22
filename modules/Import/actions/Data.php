@@ -236,7 +236,7 @@ class Import_Data_Action extends Vtiger_Action_Controller {
 	 * @param array $csvFieldData 変換前の値
 	 * @param array $fieldData    変換後の値
 	 */
-	public function clearsDeletedReference($baseRecordModel, $csvFieldData, $fieldData, $moduleFields) {
+	public function clearsDeletedReference($baseRecordModel, $csvFieldData, $fieldData, $moduleFields, $moduleName) {
 		foreach ((array)$fieldData as $fieldName => $fieldValue) {
 			$fieldInstance = $moduleFields[$fieldName];
 			if (!$fieldInstance || $fieldInstance->getFieldDataType() != 'reference' || !empty($fieldValue) || trim($csvFieldData[$fieldName]) === '') {
@@ -244,6 +244,7 @@ class Import_Data_Action extends Vtiger_Action_Controller {
 			}
 			$referenceId = $baseRecordModel->get($fieldName);
 			if (!empty($referenceId) && Vtiger_Util_Helper::checkRecordExistance($referenceId) == 1) {
+				$this->setFailureReason('LBL_IMPORT_REASON_REFERENCE_DELETED', $fieldInstance->getFieldLabelKey(), $moduleName);
 				return true;
 			}
 		}
@@ -426,7 +427,7 @@ class Import_Data_Action extends Vtiger_Action_Controller {
 								try {
 									$csvFieldData = $fieldData;
 									$fieldData = $this->transformForImport($fieldData, $moduleMeta, $cache);
-									if ($this->clearsDeletedReference($baseRecordModel, $csvFieldData, $fieldData, $moduleFields)) {
+									if ($this->clearsDeletedReference($baseRecordModel, $csvFieldData, $fieldData, $moduleFields, $moduleName)) {
 										$entityInfo = array('id' => null, 'status' => self::$IMPORT_RECORD_FAILED);
 									} else {
 										$fieldData['id'] = $baseEntityId;
@@ -474,7 +475,7 @@ class Import_Data_Action extends Vtiger_Action_Controller {
 									$csvFieldData = $filteredFieldData;
 									$filteredFieldData = $this->transformForImport($filteredFieldData, $moduleMeta, $cache, $fillDefault, $mandatoryValueChecks);
 									$filteredFieldData['id'] = $baseEntityId;
-									if ($this->clearsDeletedReference($baseRecordModel, $csvFieldData, $filteredFieldData, $moduleFields)) {
+									if ($this->clearsDeletedReference($baseRecordModel, $csvFieldData, $filteredFieldData, $moduleFields, $moduleName)) {
 										$entityInfo = array('id' => null, 'status' => self::$IMPORT_RECORD_FAILED);
 									} elseif ($userPriviligesModel->hasModuleActionPermission($tabId, 'EditView')) {
 										$entityInfo = $this->importRecord($filteredFieldData, 'revise');

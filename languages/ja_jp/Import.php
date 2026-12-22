@@ -159,6 +159,7 @@ $languageStrings = array(
 	'LBL_IMPORT_REASON_SAVE_ERROR' => '保存時にエラーが発生しました',
 	'LBL_IMPORT_REASON_DUPLICATE_SKIPPED' => '重複するレコードが存在するためスキップしました',
 	'LBL_IMPORT_REASON_REFERENCE_MULTIPLE' => '「%s」の値が複数のレコードに一致しました',
+	'LBL_IMPORT_REASON_REFERENCE_DELETED' => '「%s」の参照先がごみ箱にあるため更新できません',
 	'LBL_IMPORT_REASON_NO_EDIT_PERMISSION' => '既存レコードの編集権限がありません',
 	'LBL_IMPORT_REASON_NO_VALID_LINEITEM' => '有効な明細行がありません（製品・数量・単価を確認してください）',
 	'LBL_IMPORT_REASON_LINEITEM_PRODUCT_NOT_FOUND' => '明細行の製品が見つからないか、参照する権限がありません',

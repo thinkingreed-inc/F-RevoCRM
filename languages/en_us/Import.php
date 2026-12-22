@@ -159,6 +159,7 @@ $languageStrings = array(
 	'LBL_IMPORT_REASON_SAVE_ERROR' => 'An error occurred while saving',
 	'LBL_IMPORT_REASON_DUPLICATE_SKIPPED' => 'Skipped because a duplicate record exists',
 	'LBL_IMPORT_REASON_REFERENCE_MULTIPLE' => 'Value matched multiple records: %s',
+	'LBL_IMPORT_REASON_REFERENCE_DELETED' => 'The record cannot be updated because the referenced record is in the Recycle Bin: %s',
 	'LBL_IMPORT_REASON_NO_EDIT_PERMISSION' => 'You do not have permission to edit the existing record',
 	'LBL_IMPORT_REASON_NO_VALID_LINEITEM' => 'There is no valid line item (check the product, quantity and unit price)',
 	'LBL_IMPORT_REASON_LINEITEM_PRODUCT_NOT_FOUND' => 'The product of the line items was not found, or you do not have permission to refer to it',
