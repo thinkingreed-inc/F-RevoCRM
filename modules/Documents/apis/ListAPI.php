@@ -139,6 +139,9 @@ class Documents_ListAPI_Api extends Vtiger_Api_Controller {
 			LEFT JOIN vtiger_notescf ON vtiger_notescf.notesid = vtiger_notes.notesid
 			LEFT JOIN vtiger_crmentity_user_field ON vtiger_crmentity_user_field.recordid = vtiger_notes.notesid AND vtiger_crmentity_user_field.userid = " . intval($userId);
 
+		// 共有設定（非公開など）によるレコード単位の参照制限
+		$baseQuery .= Users_Privileges_Model::getNonAdminAccessControlQuery('Documents');
+
 		// 関連レコードフィルタ（親レコードに紐づくドキュメントのみ取得）
 		if (!empty($parentId)) {
 			$baseQuery .= " INNER JOIN vtiger_senotesrel ON vtiger_senotesrel.notesid = vtiger_notes.notesid";
