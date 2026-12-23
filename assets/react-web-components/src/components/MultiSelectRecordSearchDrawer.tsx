@@ -20,22 +20,8 @@ import {
   TableRow,
 } from "./ui/table";
 import { cn } from "../lib/utils";
-
-/**
- * 検索可能フィールドの型
- */
-interface SearchableField {
-  name: string;
-  label: string;
-  type: string;
-  uitype: string;
-  mandatory: boolean;
-  picklistValues?: Array<{ value: string; label: string }>;
-  ownerOptions?: {
-    users: Array<{ value: string; label: string }>;
-    groups: Array<{ value: string; label: string }>;
-  };
-}
+import { selectDisplayFields } from "../lib/recordSearchFields";
+import type { SearchableField } from "../types/recordSearch";
 
 /**
  * 検索結果レコードの型
@@ -172,16 +158,10 @@ export const MultiSelectRecordSearchDrawer: React.FC<
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const data = await response.json();
-      const fieldList = data.result?.fields || data.fields || [];
-      // 検索に適したフィールドのみ（最初の6件）
-      const searchableFields = fieldList
-        .filter((f: SearchableField) =>
-          ["string", "text", "email", "phone", "picklist", "owner"].includes(
-            f.type,
-          ),
-        )
-        .slice(0, 6);
-      setFields(searchableFields);
+      const fieldList: SearchableField[] =
+        data.result?.fields || data.fields || [];
+      // 検索に適したフィールドのみ（レコード名の項目を先頭に最大6件）
+      setFields(selectDisplayFields(fieldList));
     } catch (err) {
       console.error("Failed to fetch fields:", err);
       setFields([]);
