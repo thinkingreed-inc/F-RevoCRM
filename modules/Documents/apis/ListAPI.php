@@ -299,21 +299,21 @@ class Documents_ListAPI_Api extends Vtiger_Api_Controller {
 			$complianceData = null;
 			if (!empty($row['document_category'])) {
 				$complianceData = array(
-					'document_category' => $row['document_category'],
-					'preservation_type' => $row['preservation_type'],
-					'compliance_status' => $row['compliance_status'],
+					'document_category' => $this->decodeValue($row['document_category']),
+					'preservation_type' => $this->decodeValue($row['preservation_type']),
+					'compliance_status' => $this->decodeValue($row['compliance_status']),
 					// 不適合理由は翻訳キーで保存されているため、表示用に翻訳する
 					'compliance_notes' => Documents_ComplianceChecker::translateNotes(
 						decode_html($row['compliance_notes']), false),
 					'input_deadline' => $row['input_deadline'],
-					'input_deadline_status' => $row['input_deadline_status'],
+					'input_deadline_status' => $this->decodeValue($row['input_deadline_status']),
 				);
 			}
 
 			// 動的フィールド値を取得
 			$dynamicFields = array();
 			foreach ($customFieldDefs as $fieldName => $columnName) {
-				$dynamicFields[$fieldName] = isset($row[$columnName]) ? $row[$columnName] : null;
+				$dynamicFields[$fieldName] = isset($row[$columnName]) ? $this->decodeValue($row[$columnName]) : null;
 			}
 
 			$records[] = array(
@@ -410,5 +410,14 @@ class Documents_ListAPI_Api extends Vtiger_Api_Controller {
 			return $db->query_result_rowdata($result, 0);
 		}
 		return null;
+	}
+
+	/**
+	 * HTML の表記（&amp; など）になった文字列を元の文字に戻す。文字列以外はそのまま返す
+	 * @param mixed $value
+	 * @return mixed
+	 */
+	private function decodeValue($value) {
+		return is_string($value) ? decode_html($value) : $value;
 	}
 }
