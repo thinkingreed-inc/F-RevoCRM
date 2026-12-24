@@ -317,6 +317,31 @@ function transformAdvFilterListToDBFormat($advFilterList) {
     return $advFilterList;
 }
 
+/**
+ * 標準レポートは英語名で保存され、画面には翻訳名が表示されるため、
+ * 表示名（翻訳後）で検索された場合に元の英語名へ逆引きする
+ */
+function getReportNameKeysByTranslatedSearch($searchValue) {
+	if ($searchValue === '' || $searchValue === null) {
+		return array();
+	}
+	$language = Vtiger_Language_Handler::getLanguage();
+	$keys = array();
+	foreach (array('Reports', 'Vtiger') as $module) {
+		$moduleStrings = Vtiger_Language_Handler::getModuleStringsFromFile($language, $module);
+		if (empty($moduleStrings['languageStrings'])) {
+			continue;
+		}
+		foreach ($moduleStrings['languageStrings'] as $key => $translated) {
+			if (is_string($translated) && $translated !== $key
+					&& mb_stripos($translated, $searchValue) !== false) {
+				$keys[$key] = true;
+			}
+		}
+	}
+	return array_keys($keys);
+}
+
 function getReportSearchCondition($searchParams, $filterId) {
 	if (!empty($searchParams)) {
 		$db = PearDatabase::getInstance();
@@ -331,7 +356,20 @@ function getReportSearchCondition($searchParams, $filterId) {
 		foreach ($searchParams as $i => $condition) {
 			$fieldName = $condition[0];
 			$searchValue = $condition[2];
-			if ($fieldName == 'reportname' || $fieldName == 'description') {
+			if ($fieldName == 'reportname') {
+				// 画面表示名（翻訳後）でも検索できるよう、翻訳の逆引き結果をOR条件に加える
+				$translatedKeys = getReportNameKeysByTranslatedSearch($searchValue);
+				if (!empty($translatedKeys)) {
+					$conditionQuery .= " (vtiger_report.reportname LIKE ? OR vtiger_report.reportname IN (".generateQuestionMarks($translatedKeys).")) ";
+					array_push($params, "%$searchValue%");
+					foreach ($translatedKeys as $translatedKey) {
+						array_push($params, $translatedKey);
+					}
+				} else {
+					$conditionQuery .= " vtiger_report.reportname LIKE ? ";
+					array_push($params, "%$searchValue%");
+				}
+			} else if ($fieldName == 'description') {
 				$conditionQuery .= " vtiger_report.$fieldName LIKE ? ";
 				array_push($params, "%$searchValue%");
 			} else if ($fieldName == 'reporttype' || $fieldName == 'foldername' || $fieldName == 'owner') {
