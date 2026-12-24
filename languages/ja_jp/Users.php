@@ -251,6 +251,7 @@ $languageStrings = array(
 	'Starting Day of the week' => '一週間の初めの曜日',
 	'Day starts at' => '一日の開始時刻',
 	'Day ends at' => '一日の終了時刻',
+	'User Label' => 'ユーザーの表示名',
 	'Default Event Status' => '既定の活動ステータス',
 	'Planned' => '計画済み',
 	'Held' => '完了',

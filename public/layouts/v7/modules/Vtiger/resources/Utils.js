@@ -148,7 +148,10 @@ var vtUtils = {
                  if(calendarType == "range"){
                     //Default first day of the week
                     var defaultFirstDay = jQuery('#start_day').val();
+                    // 期間の選択の文言は、ブラウザの言語ではなく利用者の言語設定に合わせる
+                    var userLanguage = app.getUserLanguage() || '';
                     element.dateRangePicker({
+                        language: userLanguage.split('_')[0] || 'auto',
                         startOfWeek: defaultFirstDay.toLowerCase(),
                         format: userDateFormat.toUpperCase(),
                         separator: ',',
