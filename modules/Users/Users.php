@@ -504,6 +504,10 @@ class Users extends CRMEntity {
 		$this->column_fields['user_password'] = $encrypted_new_password;
 		$this->column_fields['confirm_password'] = $encrypted_new_password;
 
+		// ドキュメントを Office で直接編集するための URL（トークン）も使えなくする
+		require_once 'modules/Documents/utils/OfficeEdit.php';
+		Documents_OfficeEdit::revokeUserTokensQuietly($this->id);
+
 		require_once('modules/Users/CreateUserPrivilegeFile.php');
 		createUserPrivilegesfile($this->id);
 		$this->triggerAfterSaveEventHandlers();

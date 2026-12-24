@@ -154,6 +154,56 @@ export interface DocumentDetail extends DocumentRecord {
   audit_log: AuditLogEntry[];
   file_versions: FileVersionEntry[];
   dynamic_fields?: Record<string, any>;
+  /** Word / Excel / PowerPoint（デスクトップ版）で直接編集する情報 */
+  office_edit?: OfficeEditInfo;
+}
+
+/** 直接編集に使う Office アプリ */
+export type OfficeApplication = "word" | "excel" | "powerpoint";
+
+/** Office で編集中（WebDAV のロック中）の情報 */
+export interface OfficeEditLock {
+  /** 編集しているユーザーの名前 */
+  user_name: string;
+  /** ロックした日時（Y-m-d H:i:s） */
+  locked_at: string;
+  /** ロックの期限（Office は期限前に更新し続ける） */
+  expires_at: string | null;
+  /** 画面を見ているユーザー自身のロックか */
+  is_mine: boolean;
+  /** 解除できるか（本人か管理者） */
+  can_release: boolean;
+}
+
+/** DetailAPI が返す Office 編集の情報 */
+export interface OfficeEditInfo {
+  /** 拡張子から決まるアプリ。対象外のファイルは null */
+  application: OfficeApplication | null;
+  /** 編集できるか（対象の拡張子で、変更権限がある） */
+  can_open: boolean;
+  lock: OfficeEditLock | null;
+  /**
+   * ブラウザでの編集画面の URL（編集サーバーが設定され、対象の形式で、参照権限があるとき）。
+   * 編集権限が無ければ編集画面は読み取り専用になる。使えなければ null
+   */
+  online_edit_url?: string | null;
+}
+
+/** OfficeEdit API（mode=open）の結果 */
+export interface OfficeEditOpenResult {
+  application: OfficeApplication;
+  /** Office の URI（ms-excel:ofe|u|https://...） */
+  uri: string;
+  /** トークンの有効期限 */
+  expires_at: string;
+  /** site_URL が HTTPS か */
+  secure: boolean;
+  lock: OfficeEditLock | null;
+}
+
+/** OfficeEdit API（mode=unlock）の結果 */
+export interface OfficeEditUnlockResult {
+  released: boolean;
 }
 
 /** フォルダパスの1要素 */

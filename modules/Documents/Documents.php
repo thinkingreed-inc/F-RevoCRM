@@ -218,9 +218,16 @@ class Documents extends CRMEntity {
 						$this->recordFileVersion($this->id, $newHash, $filesize, $insertion_mode);
 					}
 				} elseif ($newHash !== false && $oldHash !== $newHash) {
-					// ファイル差替え
-					Documents_AuditLogger::logFileReplace($this->id, $oldHash, $newHash);
-					$this->recordFileVersion($this->id, $newHash, $filesize, $insertion_mode);
+					// ファイル差替え（Office での上書き保存は WebDAV から $_FILES に印を付けて届く）
+					// 変更理由: Office は「Officeで編集」、ブラウザでの編集は「ブラウザで編集」
+					$reasonKey = null;
+					if (!empty($_FILES[$filename_fieldname]['webdav'])) {
+						$reasonKey = !empty($_FILES[$filename_fieldname]['change_reason'])
+							? (string) $_FILES[$filename_fieldname]['change_reason'] : 'LBL_VERSION_OFFICE_EDIT';
+					}
+					Documents_AuditLogger::logFileReplace($this->id, $oldHash, $newHash,
+						$reasonKey !== null ? vtranslate($reasonKey, 'Documents') : null);
+					$this->recordFileVersion($this->id, $newHash, $filesize, $insertion_mode, $reasonKey);
 				}
 			} elseif ($insertion_mode != 'edit') {
 				// 外部URL等（ハッシュ対象外）でも登録履歴は残す
@@ -251,7 +258,7 @@ class Documents extends CRMEntity {
 	/**
 	 * ファイルバージョンを記録する
 	 */
-	private function recordFileVersion($notesId, $fileHash, $fileSize, $insertionMode) {
+	private function recordFileVersion($notesId, $fileHash, $fileSize, $insertionMode, $changeReason = null) {
 		global $adb;
 		$currentUser = Users_Record_Model::getCurrentUserModel();
 		$userId = $currentUser ? $currentUser->getId() : 0;
@@ -279,7 +286,9 @@ class Documents extends CRMEntity {
 		}
 
 		// 変更理由は言語非依存の翻訳キーで保存し、表示時に翻訳する
-		$changeReason = ($insertionMode != 'edit') ? 'LBL_VERSION_INITIAL' : 'LBL_VERSION_FILE_REPLACED';
+		if ($changeReason === null) {
+			$changeReason = ($insertionMode != 'edit') ? 'LBL_VERSION_INITIAL' : 'LBL_VERSION_FILE_REPLACED';
+		}
 
 		$adb->pquery(
 			"INSERT INTO vtiger_notes_file_versions

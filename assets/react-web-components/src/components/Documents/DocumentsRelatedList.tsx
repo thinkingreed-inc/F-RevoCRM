@@ -888,6 +888,7 @@ const DocumentsRelatedListInner: React.FC<DocumentsRelatedListProps> = ({
         isOpen={detailModalRecordId !== null}
         document={detailDocument}
         isLoading={detailLoading}
+        onReload={() => reloadDetail({ silent: true })}
         onClose={() => setDetailModalRecordId(null)}
         onEdit={(doc) => {
           setDetailModalRecordId(null);

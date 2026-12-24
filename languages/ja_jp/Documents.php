@@ -444,6 +444,28 @@ $languageStrings = array(
 	// ファイルバージョンの変更理由
 	'LBL_VERSION_INITIAL' => '初回登録',
 	'LBL_VERSION_FILE_REPLACED' => 'ファイル差替え',
+	// Office（デスクトップ版）で直接編集（WebDAV）
+	'LBL_OFFICE_EDIT_WORD' => 'Wordで編集',
+	'LBL_OFFICE_EDIT_EXCEL' => 'Excelで編集',
+	'LBL_OFFICE_EDIT_POWERPOINT' => 'PowerPointで編集',
+	'LBL_OFFICE_EDIT_HINT' => 'PCにインストールされたOfficeで開きます。保存すると新しい版として登録されます',
+	'LBL_OFFICE_EDIT_UNSUPPORTED' => 'このファイルはOfficeで編集できません',
+	'LBL_OFFICE_OPEN_FAILED' => 'Officeで開けませんでした',
+	'LBL_OFFICE_OPEN_LOCKED_CONFIRM' => '%sさんがOfficeで編集中のため、読み取り専用で開きます。よろしいですか？',
+	'LBL_OFFICE_EDITING_BY' => '%sさんがOfficeで編集中です。編集が終わるまでファイルの差し替えはできません',
+	'LBL_OFFICE_EDITING_BY_ME' => 'Officeで編集中です。Officeで保存すると新しい版として登録されます',
+	'LBL_OFFICE_RELEASE_LOCK' => '編集中を解除',
+	'LBL_OFFICE_RELEASE_LOCK_CONFIRM' => '編集中を解除すると、Officeで開いている内容はCRMに保存できなくなります。解除しますか？',
+	'LBL_OFFICE_UNLOCK_DENIED' => '編集中を解除できるのは、編集している本人か管理者だけです',
+	'LBL_OFFICE_LOCKED_REPLACE_DENIED' => '%sさんがOfficeで編集中のため、ファイルを差し替えできません。編集が終わってから操作してください',
+	'LBL_VERSION_OFFICE_EDIT' => 'Officeで編集',
+	'LBL_VERSION_BROWSER_EDIT' => 'ブラウザで編集',
+	'LBL_ONLINE_EDIT' => 'ブラウザで編集',
+	'LBL_ONLINE_EDIT_HINT' => 'ブラウザで開いて編集します。同じファイルを開いた人と同時に編集できます',
+	'LBL_ONLINE_EDIT_UNAVAILABLE' => 'このファイルはブラウザで編集できません。編集サーバーに接続できないか、対応していない形式です。',
+	'LBL_SETUP_PARAMETER_MESSAGE_DOCUMENTS_ONLINE_EDITOR_URL' => 'ブラウザでの編集（同時編集）に使う編集サーバー（Collabora Online など WOPI に対応したもの）のURLです（例: https://office.example.com）。空にすると、ブラウザでの編集は使えません。',
+	'LBL_SETUP_PARAMETER_MESSAGE_DOCUMENTS_ONLINE_EDITOR_WOPI_URL' => '編集サーバーからCRMへ接続するときのURLです（例: http://crm.internal/）。空にすると、CRMのURL（site_URL）を使います。編集サーバーからCRMへ社内のURLで接続する場合に設定します。',
+	'LBL_SETUP_PARAMETER_MESSAGE_DOCUMENTS_OFFICE_LOCK_MINUTES' => 'ドキュメントをOffice（デスクトップ版）で編集しているときのロック時間（分）です。Officeは開いている間ロックを更新し続け、保存してもこの時間だけ延びます。Officeの異常終了やPCのスリープなどで更新が止まると、この時間でロックが外れます。短くするとロックが早く外れますが、Officeの更新が間に合わないと編集中にロックが外れるため、極端に短くしないでください。既定は10分、上限は720分です。',
 
 	// 適合チェック結果
 	'LBL_ISSUE_RECORD_NOT_FOUND' => 'レコードが見つかりません',
