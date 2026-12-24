@@ -249,6 +249,7 @@ $languageStrings = array(
 	'Starting Day of the week' => 'Starting Day of the week',
 	'Day starts at' => 'Day starts at',
 	'Day ends at' => 'Day ends at',
+	'User Label' => 'User Label',
 	'Calendar Shared Type' => 'Calendar Shared Type',
 	'Default Event Status' => 'Default Event Status',
 	'Planned' => 'Planned',
