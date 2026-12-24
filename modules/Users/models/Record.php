@@ -811,6 +811,8 @@ class Users_Record_Model extends Vtiger_Record_Model {
 
 		$sql = "DELETE FROM vtiger_users WHERE id=?";
 		$db->pquery($sql, array($userId));
+
+		Users_ListPrefs_Model::delete((int) $userId);
 	}
 
 	/**

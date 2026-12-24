@@ -235,8 +235,8 @@
 											<input type="hidden" name="masseditable" value="2" />
 										{/if}
 										<label class="checkbox" style="margin-left: 6%;">
-											<input type="checkbox" class="{if $FIELD_MODEL->isMassEditOptionDisabled() || $SELECTED_MODULE_NAME eq 'Users'} cursorPointerNotAllowed {else} cursorPointer{/if}" name="masseditable" value="1" {if $FIELD_MODEL->get('masseditable') eq '1'}checked="checked" {/if} 
-												{if $FIELD_MODEL->isMassEditOptionDisabled() || $SELECTED_MODULE_NAME eq 'Users'}readonly="readonly"{/if}/>
+											<input type="checkbox" class="{if $FIELD_MODEL->isMassEditOptionDisabled()} cursorPointerNotAllowed {else} cursorPointer{/if}" name="masseditable" value="1" {if $FIELD_MODEL->isMassEditable()}checked="checked" {/if}
+												{if $FIELD_MODEL->isMassEditOptionDisabled()}readonly="readonly"{/if}/>
 										</label>
 									</div>
 								</div>

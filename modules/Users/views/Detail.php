@@ -109,6 +109,8 @@ class Users_Detail_View extends Users_PreferenceDetail_View {
 		}
 
 		$viewer->assign('CURRENT_USER_MODEL', $currentUserModel);
+		$viewer->assign('SHOW_USERS_LIST_NAV', $currentUserModel->isAdminUser() && $request->get('parent') === 'Settings');
+		$viewer->assign('USERS_NAV_LABELS', json_encode(Users_UserList_Api::labels(Users_UserList_Api::NAV_LABEL_KEYS), JSON_UNESCAPED_UNICODE));
 		$viewer->view('UserViewHeader.tpl', $request->getModule());
 		parent::process($request);
 	}

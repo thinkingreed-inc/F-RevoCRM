@@ -111,6 +111,20 @@ createWebComponent(
   [],
 );
 
+// ユーザー一覧（設定 > ユーザー管理 > ユーザー）
+import { UsersList, UsersDetailNav } from "@/components/UsersList";
+
+// labels: ラベル（キー => 訳）。API の応答前に使う
+createWebComponent(UsersList, "users-list", ["current-user-id", "labels"], []);
+
+// ユーザー詳細画面の ◀ ▶（一覧の並び順で前後へ移る）
+createWebComponent(
+  UsersDetailNav,
+  "users-detail-nav",
+  ["record-id", "current-user-id", "labels"],
+  [],
+);
+
 // ParameterEdit コンポーネントの登録（システム変数編集ダイアログ）
 // record-id: 編集対象のレコードID
 // is-open: ダイアログの開閉状態

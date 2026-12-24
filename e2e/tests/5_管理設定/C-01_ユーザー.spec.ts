@@ -98,9 +98,12 @@ test.describe.serial("管理: ユーザー (Users)", () => {
 
   test("パスワードの変更", async ({ page }) => {
     const target = (await openRow(page)).first();
-    // 各行の dropdown に「パスワードの変更」があるため、自分の行のメニューに限定する
+    // 「︙」のメニューは body の直下に出るので、開いているメニューから選ぶ
     await target.locator("span.dropdown-toggle").click();
-    await target.locator(".dropdown-menu").getByText("パスワードの変更").click();
+    await page
+      .locator(".users-list-float .dropdown-menu")
+      .getByText("パスワードの変更")
+      .click();
 
     const modal = page.locator(".modal-content:visible");
     // admin が他ユーザーのパスワードを変更する場合、旧パスワードは不要。
