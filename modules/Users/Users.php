@@ -1104,6 +1104,10 @@ class Users extends CRMEntity {
 	function save($module_name, $fileid='') {
 		global $log, $adb;
 
+		// フリガナは並べ替えがずれないよう全角カタカナに揃える
+		require_once 'modules/Users/helpers/Kana.php';
+		$this->column_fields = Users_Kana_Helper::normalizeFields($this->column_fields);
+
 		parent::save($module_name, $fileid);
 
 		// Added for Reminder Popup support

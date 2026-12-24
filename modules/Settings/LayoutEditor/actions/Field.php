@@ -84,29 +84,38 @@ class Settings_LayoutEditor_Field_Action extends Settings_Vtiger_Index_Action {
         $headerField = $request->get('headerfield',null);
         $fieldDefaultValue = $request->get('fieldDefaultValue', null);
 
+        // 画面で切り替えられない設定は保存しない（判定は書き換える前の値で行う）
+        $isMandatoryOptionDisabled = $fieldInstance->isMandatoryOptionDisabled();
+        $isActiveOptionDisabled = $fieldInstance->isActiveOptionDisabled();
+        $isQuickCreateOptionDisabled = $fieldInstance->isQuickCreateOptionDisabled();
+        $isMassEditOptionDisabled = $fieldInstance->isMassEditOptionDisabled();
+        $isSummaryFieldOptionDisabled = $fieldInstance->isSummaryFieldOptionDisabled();
+        $isHeaderFieldOptionDisabled = $fieldInstance->isHeaderFieldOptionDisabled()
+            || in_array($fieldInstance->getName(), $fieldInstance->getModule()->getNameFields());
+
 		if (!$fieldLabel) {
 			$fieldInstance->set('label', $fieldLabel);
 		}
-		if(!empty($mandatory)){
+		if(!empty($mandatory) && !$isMandatoryOptionDisabled){
             $fieldInstance->updateTypeofDataFromMandatory($mandatory);
         }
-        if(!empty($presence)){
+        if(!empty($presence) && !$isActiveOptionDisabled){
             $fieldInstance->set('presence', $presence);
         }
         
-        if(!empty($quickCreate)){
+        if(!empty($quickCreate) && !$isQuickCreateOptionDisabled){
             $fieldInstance->set('quickcreate', $quickCreate);
         }
         
-        if(isset($summaryField) && $summaryField != null){
+        if(isset($summaryField) && $summaryField != null && !$isSummaryFieldOptionDisabled){
             $fieldInstance->set('summaryfield', $summaryField);
         }
         
-        if(isset($headerField) && $headerField != null){
+        if(isset($headerField) && $headerField != null && !$isHeaderFieldOptionDisabled){
             $fieldInstance->set('headerfield', $headerField);
         }
         
-        if(!empty($massEditable)){
+        if(!empty($massEditable) && !$isMassEditOptionDisabled){
             $fieldInstance->set('masseditable', $massEditable);
         }
         
