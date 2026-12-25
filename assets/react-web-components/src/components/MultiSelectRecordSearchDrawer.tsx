@@ -20,6 +20,7 @@ import {
   TableRow,
 } from "./ui/table";
 import { cn } from "../lib/utils";
+import { allowShiftWheelScroll } from "../lib/scroll";
 
 /**
  * 検索可能フィールドの型
@@ -650,8 +651,9 @@ export const MultiSelectRecordSearchDrawer: React.FC<
             ) : (
               <div className="flex-1 relative">
                 <div
-                  className="absolute inset-0 overflow-auto border border-[#eeeeee] rounded-md"
+                  className="absolute inset-0 overflow-auto overscroll-x-contain border border-[#eeeeee] rounded-md"
                   ref={tableRef}
+                  onWheel={allowShiftWheelScroll}
                 >
                   <Table className="text-[11.25px] leading-[17.5px]">
                     <TableHeader>
