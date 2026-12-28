@@ -164,7 +164,7 @@
                                 title="{vtranslate('LBL_KEY_FIELD',$QUALIFIED_MODULE)}"></i>&nbsp;{vtranslate('LBL_KEY_FIELD',$QUALIFIED_MODULE)}
                             </span><br><br>
                             <div class="defaultValue col-sm-12 {if !$FIELD_MODEL->hasDefaultValue()}disabled{/if} 
-                                {if $FIELD_MODEL->isDefaultValueOptionDisabled()} cursorPointerNotAllowed {/if}">
+                                {if $FIELD_MODEL->isDefaultValueOptionDisabled()} cursorPointerNotAllowed {/if}" style="overflow-wrap: anywhere;">
                               {assign var=DEFAULT_VALUE value=$FIELD_MODEL->getDefaultFieldValueToViewInV7FieldsLayOut()}
                               {if $DEFAULT_VALUE}
                                 {if is_array($DEFAULT_VALUE)}
@@ -360,7 +360,7 @@
 								title="{vtranslate('LBL_KEY_FIELD',$QUALIFIED_MODULE)}"></i>
 							&nbsp;{vtranslate('LBL_KEY_FIELD',$QUALIFIED_MODULE)}
 						</span><br><br>
-						<div class="defaultValue col-sm-12">
+						<div class="defaultValue col-sm-12" style="overflow-wrap: anywhere;">
 						</div>
 					</div>
 					<span class="col-sm-2 actions">
