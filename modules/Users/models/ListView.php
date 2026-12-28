@@ -42,7 +42,7 @@ class Users_ListView_Model extends Vtiger_ListView_Model {
             array_push($settingLinks, $changeOwnerLink);
         }
 
-		$settingLinks = array_merge($settingLinks, $this->getSettingLinks());
+		// エクスポートは一覧の「その他」に移したため設定メニューには出さない
         if(php7_count($settingLinks) > 0) {
             foreach($settingLinks as $settingLink) {
                 $links['LISTVIEWSETTING'][] = Vtiger_Link_Model::getInstanceFromValues($settingLink);

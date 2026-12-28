@@ -198,6 +198,33 @@ class Settings_LayoutEditor_Field_Model extends Vtiger_Field_Model {
 	}
 
 	/**
+	 * ユーザー一覧の一括編集で扱えない項目（決まった項目・扱えない種類・隠しているブロック）
+	 */
+	private function isOutOfUsersMassEdit(): bool {
+		if ($this->block->module->name != 'Users') {
+			return false;
+		}
+		// masseditable が誤って 0 以外に変わっても押せないように
+		if (in_array($this->getName(), Users_ListData_Model::NEVER_MASS_EDITABLE, true)) {
+			return true;
+		}
+		if (!in_array((int) $this->get('uitype'), Users_ListData_Model::MASS_EDIT_UITYPES, true)) {
+			return true;
+		}
+		return Users_ListData_Model::isHiddenFromList((string) $this->block->label, (string) $this->getName());
+	}
+
+	/**
+	 * 一括編集で扱えないユーザーの項目は、masseditable の値によらずオフと表示する
+	 */
+	public function isMassEditable() {
+		if ($this->isOutOfUsersMassEdit()) {
+			return false;
+		}
+		return parent::isMassEditable();
+	}
+
+	/**
 	 * Function which will specify whether the mass edit option is disabled
 	 * @return boolean
 	 */
@@ -207,10 +234,14 @@ class Settings_LayoutEditor_Field_Model extends Vtiger_Field_Model {
 		if(in_array($this->get('uitype'),$headerFieldOptionUitypes) || (in_array($this->get('displaytype'), array(2,4)))) {
 			return true;
 		}
-		if($this->isUneditableFields()){
-			return true;
-		}
+		// ユーザーは標準項目でも一括編集の可否だけは切り替えられるようにする
 		if($this->block->module->name == 'Users'){
+			if ($this->isOutOfUsersMassEdit()) {
+				return true;
+			}
+			return $this->get('masseditable') == 0 || $this->get('masseditable') == 3 || $this->get('displaytype') != 1;
+		}
+		if($this->isUneditableFields()){
 			return true;
 		}
 		if($this->get('masseditable') == 0 || $this->get('displaytype') != 1 || $this->get('masseditable') == 3 || in_array($this->block->module->name, array('Events', 'Calendar')) || $this->isOptionsRestrictedField()) {

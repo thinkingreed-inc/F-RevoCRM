@@ -27,6 +27,8 @@ parameters:
         - setup/migration/FRMigrationCache.php
         - modules/Users/CreateUserPrivilegeFile.php
         - modules/Documents/utils/FolderPermission.php
+        # ユーザー一覧の API（modules/Users/apis/UserList.php）がメソッド内で require する
+        - include/Webservices/Custom/DeleteUser.php
         # スケジューラ（#1823）のテストが参照するクラス。テスト側では実行時に
         # require するが、パスを変数で組み立てるため phpstan は追えない。
         - include/database/PearDatabase.php

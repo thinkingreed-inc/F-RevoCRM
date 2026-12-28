@@ -1,0 +1,286 @@
+/* 配置だけを足す（見た目は CRM の CSS）。Tailwind の @layer base より優先させるため @layer には入れない */
+
+/* --- 表 --- */
+.users-list .ul-scroll {
+  position: relative;
+  overflow: auto;
+  max-height: calc(100vh - 215px);
+  min-height: 200px;
+}
+.users-list .ul-table {
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-bottom: 0;
+  max-width: none;
+}
+.users-list .ul-table thead tr.listViewContentHeader th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 40px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  background: #fbfbfb;
+}
+.users-list .ul-table thead tr.searchRow th {
+  position: sticky;
+  top: 40px;
+  z-index: 2;
+  background: #fbfbfb;
+}
+.users-list .ul-table .fix-title-column,
+.users-list .ul-table .fix-data-column {
+  position: sticky;
+  left: 0;
+}
+.users-list .ul-table thead tr th.fix-title-column {
+  z-index: 4;
+  background: #fbfbfb;
+}
+.users-list .ul-table td.fix-data-column {
+  z-index: 1;
+  background: #fff;
+}
+/* 固定列の背景を inherit にすると tr に背景が無いため透ける */
+.users-list .ul-table th,
+.users-list .ul-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.users-list .ul-table td {
+  white-space: nowrap;
+}
+/* table-layout: fixed では CRM の 85% だと狭くなるため 100% */
+.users-list .ul-table tr.searchRow th.inline-search-btn button {
+  width: 100%;
+}
+.users-list .ul-table th.ul-name,
+.users-list .ul-table td.ul-name {
+  box-shadow: 1px 0 0 #ddd;
+}
+.users-list .ul-table th a.listViewContentHeaderValues {
+  display: inline-block;
+  max-width: calc(100% - 18px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.users-list .ul-table td.ul-name .value {
+  display: flex !important;
+  align-items: center;
+  min-width: 0;
+}
+.users-list .ul-table td.ul-name .userIconDiv {
+  flex: none;
+  float: none;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  margin-right: 6px;
+  line-height: 25px;
+  text-align: center;
+}
+/* CRM の 30px だと行が高くなるため写真と同じ 25px に収める */
+.users-list .ul-table td.ul-name .userDefaultIcon {
+  font-size: 22px;
+  line-height: 25px;
+  vertical-align: top;
+}
+.users-list .ul-table td.ul-name .userIconDiv img,
+.users-list .ul-table .ul-image {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.users-list .ul-table td.ul-name a,
+.users-list .ul-table td .value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.users-list .ul-table .table-actions {
+  width: auto;
+}
+.users-list .ul-table .ul-sort-rank {
+  font-size: 9px;
+  padding: 2px 4px;
+  margin-left: 2px;
+  background-color: #5bb75b;
+}
+.users-list .ul-table tbody.ul-loading {
+  opacity: 0.6;
+}
+
+/* 列幅の取っ手 */
+.users-list .ul-rz-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+.users-list .ul-rz {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.users-list .ul-rz:hover::after,
+.users-list .ul-rz.ul-drag::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid #3079ed;
+}
+
+/* 0 件 */
+.users-list .ul-empty td {
+  height: 200px;
+  padding-left: 0;
+  padding-right: 0;
+  /* hidden だと中の sticky が効かない */
+  overflow: visible;
+  text-align: center;
+  vertical-align: middle !important;
+}
+/* 幅は UsersListTable が見えている範囲で設定。CRM の .emptyRecordsContent の位置指定を打ち消す */
+.users-list .ul-empty .ul-empty-inner {
+  position: sticky;
+  left: 0;
+  display: block;
+  margin-left: 0;
+  text-align: center;
+}
+
+/* 全選択の案内（#selectAllMsgDiv の id は CRM の一覧 JS が反応するので付けない） */
+.users-list .ul-selmsg {
+  height: 30px;
+  text-align: center;
+}
+.users-list .ul-selmsg a {
+  color: #3498db;
+  font-size: 18px;
+}
+
+/* ページ番号を指定して移動（スキンの #pageToJumpSubmit と同じ見た目） */
+.users-list .ul-page-jump form {
+  margin: 0;
+}
+.users-list .ul-page-jump-go {
+  padding: 1px;
+  margin-left: -5px;
+  font-size: 10px;
+  width: 50px;
+}
+
+/* --- 表の外に出すもの（body 直下） --- */
+
+/* 行の「︙」メニュー */
+.users-list-float {
+  position: fixed;
+  z-index: 1050;
+}
+.users-list-float > .dropdown-menu {
+  display: block;
+  top: 0;
+  left: 0;
+  margin-top: 0;
+}
+.users-list-float > .dropdown-menu > li > a {
+  padding: 0 6px;
+}
+
+/* クイック参照 */
+.users-list-qv {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: 550px;
+  max-width: 100%;
+  z-index: 1099;
+}
+.users-list-qv-backdrop {
+  z-index: 1098;
+}
+.users-list-qv .quick-preview-modal .modal-body {
+  overflow-y: auto;
+  /* .row の負の余白で横スクロールが出るため */
+  overflow-x: hidden;
+  /* CRM のクイック参照の右の余白（独自のスクロールバーの分）に合わせる */
+  padding-right: 30px;
+}
+.users-list-qv .ul-qv-image {
+  background: #b0b0b0;
+}
+.users-list-qv .ul-qv-image img {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+}
+
+/* ダイアログ */
+.users-list-modal {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.users-list-modal.overlayPageContent {
+  overflow-y: auto !important;
+}
+
+/* 項目の設定 */
+.users-list-modal .configColumnsContainer .ul-selected-fields {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.users-list-modal .configColumnsContainer .ul-selected-fields li.item {
+  padding: 6px 8px;
+}
+.users-list-modal
+  .configColumnsContainer
+  .ul-selected-fields
+  li.item[draggable="true"] {
+  cursor: move;
+}
+.users-list-modal
+  .configColumnsContainer
+  .ul-selected-fields
+  li.ul-drop-before {
+  box-shadow: inset 0 2px 0 #3079ed;
+}
+.users-list-modal .configColumnsContainer .ul-selected-fields li.ul-drop-after {
+  box-shadow: inset 0 -2px 0 #3079ed;
+}
+.users-list-modal .configColumnsContainer .removeField {
+  cursor: pointer;
+}
+.users-list-modal .configColumnsContainer .avialFieldsListContainer .item {
+  cursor: pointer;
+}
+.users-list-modal
+  .configColumnsContainer
+  .avialFieldsListContainer
+  .item:hover {
+  text-decoration: underline;
+}
+.users-list-modal .configColumnsContainer .avialFieldsListContainer {
+  max-height: 240px;
+  overflow-y: auto;
+}
+.users-list-modal .configColumnsContainer .selectedFieldsListContainer {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+/* 一括編集 */
+.users-list-modal #massEditContainer .ul-mass-error {
+  margin: 0 15px 10px;
+}

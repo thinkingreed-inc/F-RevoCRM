@@ -380,8 +380,11 @@ div.detailview-content.container-fluid span.value img {
 .module-action-bar.coloredBorderTop {
   width: calc(100% - 42px);
 }
-.textOverflowTest{
-	width: 600px;
+/* 992px 以上で 600px にすると 1024px 前後で右のボタン列が下に落ちて一覧に重なるため、狭い画面だけにする */
+@media (max-width: 991px) {
+	.textOverflowTest{
+		width: 600px;
+	}
 }
 /*
  * カスタム項目編集画面

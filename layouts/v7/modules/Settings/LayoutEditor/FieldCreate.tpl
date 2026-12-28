@@ -54,7 +54,7 @@
 								{foreach item=FIELD_TYPE from=$ADD_SUPPORTED_FIELD_TYPES}
 									{if !$IS_FIELD_EDIT_MODE and $FIELD_TYPE eq 'Relation'} {continue}{/if}
 									<option value="{$FIELD_TYPE}" 
-											{if ($FIELD_MODEL->getFieldDataTypeLabel() eq $FIELD_TYPE|| $FIELD_MODEL->getFieldDataTypeLabel() eq 'Relation')}selected='selected'{/if}
+											{if ($FIELD_MODEL->getFieldDataTypeLabel() eq $FIELD_TYPE || ($FIELD_MODEL->getFieldDataTypeLabel() eq 'Relation' and $FIELD_TYPE eq 'Reference'))}selected='selected'{/if}
 											{foreach key=TYPE_INFO item=TYPE_INFO_VALUE from=$FIELD_TYPE_INFO[$FIELD_TYPE]}
 												data-{$TYPE_INFO}="{$TYPE_INFO_VALUE}"
 											{/foreach}>
@@ -145,6 +145,7 @@
 								<label class="checkbox">
 									<input type="checkbox" class ='cursorPointer bootstrap-switch' id="fieldPresence" name="presence" {if $FIELD_MODEL->isViewable()} checked {/if}
 										{if $FIELD_MODEL->isActiveOptionDisabled()} readonly="readonly" {/if} {if $FIELD_MODEL->isMandatory()} readonly="readonly" {/if}
+										data-option-disabled="{if $FIELD_MODEL->isActiveOptionDisabled()}1{else}0{/if}"
 										data-on-text="{vtranslate('LBL_YES', $QUALIFIED_MODULE)}" data-off-text="{vtranslate('LBL_NO', $QUALIFIED_MODULE)}" value="{$FIELD_MODEL->get('presence')}"/>
 								</label>
 							</div>
@@ -187,7 +188,8 @@
 										{assign var="IS_QUICKCREATE_SUPPORTED" value="{$FIELD_MODEL->getModule()->isQuickCreateSupported()}"}
 										<input type="hidden" name="isquickcreatesupported" value="{$IS_QUICKCREATE_SUPPORTED}">
 										<label class="checkbox" style="margin-left: 9%;">
-											<input type="checkbox" class="{if $FIELD_MODEL->isMandatory() || $FIELD_MODEL->isQuickCreateOptionDisabled()} cursorPointerNotAllowed {else} cursorPointer{/if}" name="quickcreate" value="2" {if ($FIELD_MODEL->get('quickcreate') eq '2' || $FIELD_MODEL->isMandatory()) && $IS_QUICKCREATE_SUPPORTED} checked="checked"{/if}
+											<input type="checkbox" class="{if $FIELD_MODEL->isMandatory() || $FIELD_MODEL->isQuickCreateOptionDisabled()} cursorPointerNotAllowed {else} cursorPointer{/if}" name="quickcreate" value="2" {if $FIELD_MODEL->isQuickCreateEnabled()} checked="checked"{/if}
+												data-option-disabled="{if $FIELD_MODEL->isQuickCreateOptionDisabled()}1{else}0{/if}"
 												{if $FIELD_MODEL->isMandatory() || $FIELD_MODEL->isQuickCreateOptionDisabled() }readonly="readonly"{/if}/>
 										</label>
 									</div>
@@ -202,6 +204,7 @@
 										<input type="hidden" name="summaryfield" value="0"/>
 										<label class="checkbox" style="margin-left: 6%;">
 											<input type="checkbox" class="{if $FIELD_MODEL->isSummaryFieldOptionDisabled() || $SELECTED_MODULE_NAME eq 'Users'} cursorPointerNotAllowed {else} cursorPointer{/if}" name="summaryfield" value="1" {if $FIELD_MODEL->get('summaryfield') eq '1'}checked="checked"{/if}
+												data-option-disabled="{if $FIELD_MODEL->isSummaryFieldOptionDisabled() || $SELECTED_MODULE_NAME eq 'Users'}1{else}0{/if}"
 												{if $FIELD_MODEL->isSummaryFieldOptionDisabled() || $SELECTED_MODULE_NAME eq 'Users'}readonly="readonly"{/if} />
 										</label>
 									</div>
@@ -214,6 +217,7 @@
 										<input type="hidden" name="headerfield" value="0"/>
 										<label class="checkbox" style="margin-left: 9%;">
 											<input type="checkbox" class="{if $FIELD_MODEL->isHeaderFieldOptionDisabled() || $SELECTED_MODULE_NAME eq 'Users'} cursorPointerNotAllowed {else} cursorPointer{/if}" name="headerfield" value="1" {if $FIELD_MODEL->get('headerfield') eq '1'}checked="checked"{/if}
+												data-option-disabled="{if $FIELD_MODEL->isHeaderFieldOptionDisabled() || $IS_NAME_FIELD || $SELECTED_MODULE_NAME eq 'Users'}1{else}0{/if}"
 												{if $FIELD_MODEL->isHeaderFieldOptionDisabled() || $IS_NAME_FIELD || $SELECTED_MODULE_NAME eq 'Users'}readonly="readonly"{/if} />
 										</label>
 									</div>
@@ -231,8 +235,8 @@
 											<input type="hidden" name="masseditable" value="2" />
 										{/if}
 										<label class="checkbox" style="margin-left: 6%;">
-											<input type="checkbox" class="{if $FIELD_MODEL->isMassEditOptionDisabled() || $SELECTED_MODULE_NAME eq 'Users'} cursorPointerNotAllowed {else} cursorPointer{/if}" name="masseditable" value="1" {if $FIELD_MODEL->get('masseditable') eq '1'}checked="checked" {/if} 
-												{if $FIELD_MODEL->isMassEditOptionDisabled() || $SELECTED_MODULE_NAME eq 'Users'}readonly="readonly"{/if}/>
+											<input type="checkbox" class="{if $FIELD_MODEL->isMassEditOptionDisabled()} cursorPointerNotAllowed {else} cursorPointer{/if}" name="masseditable" value="1" {if $FIELD_MODEL->isMassEditable()}checked="checked" {/if}
+												{if $FIELD_MODEL->isMassEditOptionDisabled()}readonly="readonly"{/if}/>
 										</label>
 									</div>
 								</div>
